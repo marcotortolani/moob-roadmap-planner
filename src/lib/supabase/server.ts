@@ -20,16 +20,10 @@ export async function createServerSupabaseClient() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, {
-                ...options,
-                path: '/',
-                secure: true,
-                sameSite: 'lax' as const,
-                httpOnly: false,
-              })
+              cookieStore.set(name, value, options)
             )
           } catch {
-            // Handle error when called from Server Component (read-only context)
+            // Server Component read-only context
           }
         },
       },

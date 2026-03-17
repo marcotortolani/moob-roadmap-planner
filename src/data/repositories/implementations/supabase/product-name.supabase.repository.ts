@@ -2,12 +2,12 @@ import type { IProductNameRepository } from '../../product-name.repository'
 import type { ProductName } from '@/lib/types'
 import type { ActionResult } from '@/lib/errors'
 import { success, failure, StorageError } from '@/lib/errors'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 
 export class SupabaseProductNameRepository
   implements IProductNameRepository
 {
-  private get supabase() { return getSupabaseClient() }
+  private get supabase() { return createClient() }
   private tableName = 'product_names'
 
   /**

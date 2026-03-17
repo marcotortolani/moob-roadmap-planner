@@ -16,25 +16,16 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, {
-              ...options,
-              // v0.8.7: Explicit cookie attributes to ensure Chrome compatibility.
-              // Without these, Chrome may not expose cookies to document.cookie,
-              // causing createBrowserClient to lose the session on reload.
-              path: '/',
-              secure: true,
-              sameSite: 'lax' as const,
-              httpOnly: false, // Must be false so createBrowserClient can read via document.cookie
-            })
+            supabaseResponse.cookies.set(name, value, options)
           )
         },
       },
     }
   )
 
-  // Get authenticated user (more secure than getSession on server)
-  const { data: { user } } = await supabase.auth.getUser()
-  const session = user ? true : false
+  // getClaims() reads the JWT locally — zero network calls, unlike getUser()
+  const { data, error } = await supabase.auth.getClaims()
+  const session = !error && data?.claims
 
   // Public routes (no auth required)
   const publicRoutes = ['/login', '/signup', '/forgot-password', '/reset-password']

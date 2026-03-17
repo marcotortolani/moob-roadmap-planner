@@ -1,4 +1,4 @@
-import { supabase } from './client'
+import { createClient } from './client'
 import type { ActionResult } from '@/lib/errors'
 import { success, failure, StorageError, AppError } from '@/lib/errors'
 import { withTimeout, TimeoutError } from '@/lib/utils/async'
@@ -7,6 +7,7 @@ import { withTimeout, TimeoutError } from '@/lib/utils/async'
  * Type-safe storage service for avatars with timeout protection
  */
 export class StorageService {
+  private get supabase() { return createClient() }
   private readonly SESSION_TIMEOUT = 5000 // 5s to validate session
   private readonly UPLOAD_TIMEOUT = 15000 // 15s to upload image
 
@@ -17,7 +18,7 @@ export class StorageService {
   private async validateSession(): Promise<ActionResult<string>> {
     try {
       const { data: { session }, error } = await withTimeout(
-        supabase.auth.getSession(),
+        this.supabase.auth.getSession(),
         this.SESSION_TIMEOUT,
         'obtener sesión'
       )
@@ -96,7 +97,7 @@ export class StorageService {
       // Step 4: Upload with timeout
       const uploadStartTime = Date.now()
       const { data, error } = await withTimeout(
-        supabase.storage
+        this.supabase.storage
           .from('avatars')
           .upload(fileName, compressedBlob, {
             cacheControl: '3600',
@@ -130,7 +131,7 @@ export class StorageService {
 
       // Step 5: Get public URL
       console.log('🔗 Generando URL pública...', data.path)
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = this.supabase.storage
         .from('avatars')
         .getPublicUrl(data.path)
 
@@ -169,7 +170,7 @@ export class StorageService {
         ? path.split('/avatars/')[1]
         : path
 
-      const { error } = await supabase.storage
+      const { error } = await this.supabase.storage
         .from('avatars')
         .remove([cleanPath])
 

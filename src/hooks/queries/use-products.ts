@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import { mapDbProduct, type DbProduct, generateRandomColor } from '@/lib/data-mappers'
 import type { Milestone, CustomUrl } from '@/lib/types'
@@ -61,7 +61,7 @@ export interface ProductFilters {
  * use fetchProduct(id) or useProduct(id) hook.
  */
 async function fetchProducts(filters?: ProductFilters): Promise<Product[]> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   let query = supabase
     .from('products')
     .select(`
@@ -153,7 +153,7 @@ export function useProducts(filters?: ProductFilters) {
  * Fetch a single product by ID
  */
 async function fetchProduct(id: string): Promise<Product> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   const { data, error } = await supabase
     .from('products')
     .select(`
@@ -211,7 +211,7 @@ export function useProduct(id: string) {
  * Create a new product
  */
 async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   // Generate ID (Prisma uses cuid, but UUID is compatible)
   const newId = crypto.randomUUID()
   const now = new Date().toISOString()
@@ -347,7 +347,7 @@ export function useCreateProduct() {
  * Update an existing product
  */
 async function updateProduct({ id, ...updates }: Partial<Product> & { id: string }): Promise<Product> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   const updateData: Record<string, unknown> = {}
 
   if (updates.name !== undefined) updateData.name = updates.name
@@ -560,7 +560,7 @@ export function useUpdateProduct() {
  * Delete a product
  */
 async function deleteProduct(id: string): Promise<void> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   const { error } = await supabase
     .from('products')
     .delete()

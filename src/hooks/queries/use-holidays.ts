@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 import { parseISO, startOfDay, addDays, differenceInDays } from 'date-fns'
 import type { Holiday, HolidayFormData } from '@/lib/types'
 import { useToast } from '@/hooks/use-toast'
@@ -20,7 +20,7 @@ export const holidayKeys = {
  * Fetch all holidays, optionally filtered by year
  */
 async function fetchHolidays(year?: number): Promise<Holiday[]> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   let query = supabase
     .from('holidays')
     .select('*')
@@ -74,7 +74,7 @@ export function useHolidays(year?: number) {
 async function createHoliday(
   holidayData: HolidayFormData,
 ): Promise<Holiday | Holiday[]> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   // If endDate is provided, create multiple holidays (one per day in range)
   if (holidayData.endDate) {
     const startDate = startOfDay(holidayData.date)
@@ -171,7 +171,7 @@ export function useCreateHoliday() {
  * Delete a holiday
  */
 async function deleteHoliday(id: string): Promise<void> {
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
   const { error } = await supabase
     .from('holidays')
     .delete()

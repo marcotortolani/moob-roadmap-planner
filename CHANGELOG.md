@@ -6,6 +6,39 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.9.0] - 2026-03-17
+
+### Changed
+
+- **Migración de auth: patrones de v2 (Supabase + Next.js template oficial)** — Reescritura de la capa de autenticación para resolver de raíz los problemas de sesión/cookies que se habían parcheado incrementalmente desde v0.8.1 hasta v0.8.7. Los cambios eliminan 4 causas raíz identificadas:
+
+  **1. `getUser()` → `getClaims()` en middleware (`src/middleware.ts`):**
+  `getUser()` hacía un roundtrip al DB en cada request (~100-300ms). `getClaims()` lee el JWT localmente sin network calls, eliminando la latencia y fragilidad del middleware.
+
+  **2. Cookie overrides eliminados (`src/middleware.ts`, `src/lib/supabase/server.ts`, `src/lib/supabase/client.ts`):**
+  Las opciones explícitas (`httpOnly: false`, `secure: true`, `sameSite: 'lax'`) sobreescribían los defaults correctos de `@supabase/ssr` y causaban problemas cross-browser (especialmente Chrome en Vercel). Ahora se pasan las `options` directo sin modificar.
+
+  **3. Singleton browser client eliminado (`src/lib/supabase/client.ts`):**
+  `getSupabaseClient()` (singleton con SSR guard y auth options explícitas) reemplazado por `createClient()` simple. `createBrowserClient` de `@supabase/ssr` maneja deduplicación internamente.
+
+  **4. AuthContext simplificado (`src/context/auth-context.tsx`):**
+  Eliminados los band-aids que compensaban los problemas 1-3:
+  - localStorage cache (`rp-cached-user`, `getCachedUser`, `setCachedUser`)
+  - Visibility change handler (disparaba `getSession()` innecesarios al volver al tab)
+  - Safety timeout de 10s (compensaba auth que nunca resolvía)
+  - `hasInitialized` ref guard (compensaba doble inicialización)
+  - Retry-on-null-session con cached user (compensaba `getUser()` failing)
+
+  **Mantenidos:** Retry logic para trigger latency (problema real de Supabase), BLOCKED user check, cross-tab sync, `isUpdatingPassword` ref, todos los métodos de auth.
+
+- **`@supabase/supabase-js` bump 2.98.0 → 2.99.2** — Requerido para `getClaims()` API (disponible desde v2.99.0).
+
+- **`getSupabaseClient()` → `createClient()` en 7 archivos consumers** — Renombrado consistente del import del browser client en hooks, pages y repositories.
+
+- **`src/lib/supabase/storage.ts` corregido** — Import stale `{ supabase }` reemplazado por getter `createClient()` con `this.supabase` pattern.
+
+---
+
 ## [0.8.7] - 2026-03-10
 
 ### Fixed

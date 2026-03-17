@@ -2,10 +2,10 @@ import type { IOperatorRepository } from '../../operator.repository'
 import type { Operator } from '@/lib/types'
 import type { ActionResult } from '@/lib/errors'
 import { success, failure, StorageError } from '@/lib/errors'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 
 export class SupabaseOperatorRepository implements IOperatorRepository {
-  private get supabase() { return getSupabaseClient() }
+  private get supabase() { return createClient() }
   private tableName = 'operators'
 
   /**

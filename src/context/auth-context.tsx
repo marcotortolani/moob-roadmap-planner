@@ -2,31 +2,12 @@
 
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/supabase/client'
 import type { User as SupabaseUser, AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type { User } from '@/lib/types'
 import type { DbUser } from '@/types/database'
 import { getQueryClient } from '@/lib/react-query/client'
 import { getErrorMessage, logError } from '@/lib/errors/error-handler'
-
-// --- localStorage cache helpers (survive page reloads) ---
-const CACHED_USER_KEY = 'rp-cached-user'
-
-function getCachedUser(): User | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const cached = localStorage.getItem(CACHED_USER_KEY)
-    return cached ? JSON.parse(cached) as User : null
-  } catch { return null }
-}
-
-function setCachedUser(user: User | null): void {
-  if (typeof window === 'undefined') return
-  try {
-    user ? localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user))
-         : localStorage.removeItem(CACHED_USER_KEY)
-  } catch { /* non-fatal */ }
-}
 
 interface AuthContextType {
   user: User | null
@@ -50,19 +31,15 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const supabase = getSupabaseClient()
-  const [user, setUser] = useState<User | null>(() => getCachedUser())
-  const [loading, setLoading] = useState(() => getCachedUser() === null)
-  const isUpdatingPassword = useRef(false)
-  const hasInitialized = useRef(false) // Prevent double initialization
-  const router = useRouter()
+// Key used for cross-tab logout sync
+const AUTH_SYNC_KEY = 'rp-auth-sync'
 
-  // Always update both React state and localStorage cache together
-  const setUserAndCache = useCallback((newUser: User | null) => {
-    setUser(newUser)
-    setCachedUser(newUser)
-  }, [])
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const supabase = createClient()
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(true)
+  const isUpdatingPassword = useRef(false)
+  const router = useRouter()
 
   // Transform Supabase user to app User
   const transformUser = (supabaseUser: SupabaseUser, dbUser?: DbUser): User => {
@@ -75,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: supabaseUser.email || '',
       role: dbUser?.role || supabaseUser.user_metadata?.role || 'USER',
       avatarUrl: dbUser?.avatar_url || supabaseUser.user_metadata?.avatar_url,
-      authUserId: supabaseUser.id, // Always store the auth user ID
+      authUserId: supabaseUser.id,
     }
   }
 
@@ -89,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const MAX_RETRIES = 4
-    const RETRY_DELAYS = [300, 600, 1200, 2000] // Progressive delays in ms
+    const RETRY_DELAYS = [300, 600, 1200, 2000]
 
     const { data, error } = await supabase
       .from('users')
@@ -102,7 +79,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return transformUser(supabaseUser)
       }
 
-      // If user doesn't exist and we haven't exhausted retries, wait and retry
       if (
         (error.code === 'PGRST116' || error.message?.includes('0 rows')) &&
         retryCount < MAX_RETRIES
@@ -112,7 +88,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return fetchUserData(supabaseUser, retryCount + 1)
       }
 
-      // If still not found after all retries, sign out
       if (error.code === 'PGRST116' || error.message?.includes('0 rows')) {
         await supabase.auth.signOut()
         throw new Error('Usuario eliminado del sistema o no se pudo crear correctamente. Por favor contacta al administrador.')
@@ -126,21 +101,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize auth state
   useEffect(() => {
-    // Prevent double initialization (strict mode, HMR, etc.)
-    if (hasInitialized.current) return
-    hasInitialized.current = true
-
-    // Safety timeout: if auth doesn't load in 10 seconds, stop loading
-    const safetyTimeout = setTimeout(() => {
-      setLoading(false)
-    }, 10000)
-
-    // v0.8.7: No more manual initAuth() with getSession().
-    // onAuthStateChange fires INITIAL_SESSION as its first event, which replaces initAuth().
-    // Warm start: if localStorage has a cached user, React state is already populated
-    // (loading=false, user!=null) so queries fire immediately. INITIAL_SESSION then
-    // validates/updates the cached user in the background.
-    // Security: middleware calls getUser() server-side on every request.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
@@ -150,39 +110,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const userData = await fetchUserData(session.user)
             if (userData.role === 'BLOCKED') {
               await supabase.auth.signOut()
-              setUserAndCache(null)
+              setUser(null)
               router.push('/login?error=blocked')
             } else {
-              setUserAndCache(userData)
+              setUser(userData)
             }
           } catch {
-            // fetchUserData failed — keep cached user (middleware already validated)
+            setUser(null)
           }
         } else {
-          // SDK didn't find a session.
-          // If we have a cached user and middleware let us through, try getSession() with delay
-          const cached = getCachedUser()
-          if (cached) {
-            setTimeout(async () => {
-              try {
-                const { data: { session: retry } } = await supabase.auth.getSession()
-                if (retry?.user) {
-                  try {
-                    const userData = await fetchUserData(retry.user)
-                    setUserAndCache(userData)
-                  } catch { /* keep cached */ }
-                } else {
-                  setUserAndCache(null)
-                }
-              } catch {
-                setUserAndCache(null)
-              }
-            }, 500)
-          } else {
-            setUserAndCache(null)
-          }
+          setUser(null)
         }
-        clearTimeout(safetyTimeout)
         setLoading(false)
         return
       }
@@ -190,57 +128,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === 'SIGNED_IN' && session?.user) {
         try {
           const userData = await fetchUserData(session.user)
-          setUserAndCache(userData)
+          setUser(userData)
         } catch {
-          setUserAndCache(null)
+          setUser(null)
         }
       } else if (event === 'SIGNED_OUT') {
         getQueryClient().clear()
-        setUserAndCache(null)
+        setUser(null)
         router.push('/login')
       } else if (event === 'TOKEN_REFRESHED') {
         if (session?.user) {
-          let signedOut = false
           try {
             const userData = await fetchUserData(session.user)
-            setUserAndCache(userData)
+            setUser(userData)
+            getQueryClient().invalidateQueries()
           } catch {
-            const { data } = await supabase.auth.getSession()
-            if (!data.session) {
-              setUserAndCache(null)
-              router.push('/login')
-              signedOut = true
-            }
-          } finally {
-            if (!signedOut) getQueryClient().invalidateQueries()
+            // Token refreshed but DB query failed — keep current user
           }
-        } else {
-          setUserAndCache(null)
-          router.push('/login')
         }
       }
     })
 
-    // Validate session when user returns to the tab after being away.
-    const handleVisibilityChange = async () => {
-      if (document.visibilityState !== 'visible') return
-
-      const { data, error } = await supabase.auth.getSession()
-      if (error || !data.session) {
-        try { await supabase.auth.signOut() } catch { /* ignore */ }
-        setUserAndCache(null)
-        router.push('/login')
-        return
-      }
-
-      getQueryClient().invalidateQueries()
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
     // Cross-tab sync: if another tab logs out, detect via storage event
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === CACHED_USER_KEY && e.newValue === null) {
+      if (e.key === AUTH_SYNC_KEY && e.newValue === 'logout') {
         setUser(null)
         setLoading(false)
         router.push('/login')
@@ -249,12 +160,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('storage', handleStorageChange)
 
     return () => {
-      clearTimeout(safetyTimeout)
       subscription.unsubscribe()
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('storage', handleStorageChange)
     }
-  }, [router, setUserAndCache])
+  }, [router])
 
   // Login
   const login = async (email: string, password: string) => {
@@ -270,19 +179,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const userData = await fetchUserData(data.user)
 
-          // Check if user is BLOCKED
           if (userData.role === 'BLOCKED') {
             await supabase.auth.signOut()
             throw new Error('Tu cuenta ha sido bloqueada. Contacta al administrador.')
           }
 
-          setUserAndCache(userData)
+          setUser(userData)
 
-          // Invalidate all React Query caches to ensure fresh data after login
           const queryClient = getQueryClient()
           queryClient.invalidateQueries()
         } catch (error) {
-          // User was deleted or blocked, already signed out
           throw error
         }
       }
@@ -320,14 +226,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) throw error
 
-      // User record created automatically by trigger
       if (data.user) {
         try {
           const userData = await fetchUserData(data.user)
-          setUserAndCache(userData)
+          setUser(userData)
 
-          // Send welcome email via API route (fire-and-forget - don't block signup if email fails)
-          console.log('📧 Sending welcome email to:', email)
+          // Send welcome email (fire-and-forget)
           fetch('/api/emails/send-welcome', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -339,18 +243,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           })
             .then(async response => {
               const data = await response.json()
-              if (response.ok) {
-                console.log('✅ Welcome email sent successfully:', data)
-              } else {
-                console.error('❌ Welcome email API error:', data)
+              if (!response.ok) {
+                console.error('Welcome email API error:', data)
               }
             })
             .catch(error => {
-              console.error('❌ Failed to send welcome email:', error)
-              // Don't throw - signup was successful
+              console.error('Failed to send welcome email:', error)
             })
         } catch (error) {
-          // User record not created by trigger
           throw new Error('Error al crear el usuario en la base de datos')
         }
       }
@@ -363,21 +263,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Logout
   const logout = async () => {
-    // Clear all React Query caches to prevent stale data on next login
     const queryClient = getQueryClient()
     queryClient.clear()
 
-    // Always redirect even if signOut fails (e.g. token already expired)
     try {
       await supabase.auth.signOut()
     } catch (err) {
       console.warn('[logout] signOut failed, proceeding with local cleanup:', err)
     }
-    setUserAndCache(null)
+    setUser(null)
+    // Signal other tabs
+    try {
+      localStorage.setItem(AUTH_SYNC_KEY, 'logout')
+      localStorage.removeItem(AUTH_SYNC_KEY)
+    } catch { /* non-fatal */ }
     router.push('/login')
   }
 
-  // Update user - using API route instead of direct Supabase client
+  // Update user - using API route
   const updateUser = async (updates: Partial<User>) => {
     try {
       if (!user) throw new Error('No user logged in')
@@ -397,7 +300,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(result.error || 'Error al actualizar el perfil')
       }
 
-      setUserAndCache({
+      setUser({
         ...user,
         name: result.data.firstName && result.data.lastName
           ? `${result.data.firstName} ${result.data.lastName}`
@@ -426,7 +329,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // Update password - using API route instead of direct Supabase client
+  // Update password - using API route
   const updatePassword = async (newPassword: string) => {
     try {
       isUpdatingPassword.current = true
@@ -450,7 +353,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: new Error(result.error || 'Error al actualizar la contraseña') }
       }
 
-      // Let auth state settle before clearing the flag
       setTimeout(() => {
         isUpdatingPassword.current = false
       }, 1000)
@@ -473,11 +375,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // IMPORTANT: Always render children through the Provider.
-  // Previously, `if (loading) return <spinner>` blocked ALL rendering,
-  // preventing React Query hooks from mounting and making Supabase requests.
-  // The middleware already validates auth cookies, so data fetching can
-  // start immediately. User info (name, avatar, role) loads asynchronously.
   return (
     <AuthContext.Provider
       value={{
