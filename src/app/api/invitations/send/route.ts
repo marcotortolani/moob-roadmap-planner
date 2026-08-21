@@ -11,14 +11,12 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createServerSupabaseClient()
 
-    // Check authentication
+    // SEC-06: getUser() valida el token contra el Auth server (no getSession()).
     const {
-      data: { session },
-    } = await supabase.auth.getSession()
+      data: { user: authUser },
+    } = await supabase.auth.getUser()
 
-    console.log('📧 [Invitations API] Session check:', session ? 'Authenticated' : 'Not authenticated')
-
-    if (!session) {
+    if (!authUser) {
       return NextResponse.json(
         { error: 'No autenticado' },
         { status: 401 }
@@ -29,7 +27,7 @@ export async function POST(request: NextRequest) {
     const { data: currentUser, error: userError } = await supabase
       .from('users')
       .select('id, role, first_name, last_name')
-      .eq('auth_user_id', session.user.id)
+      .eq('auth_user_id', authUser.id)
       .single()
 
     console.log('📧 [Invitations API] Current user:', currentUser, 'Error:', userError)

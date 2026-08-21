@@ -34,6 +34,7 @@ import { RoleBadge } from '@/components/rbac/role-badge';
 // Password change schema
 const PasswordChangeSchema = z
   .object({
+    currentPassword: z.string().min(1, 'Ingresá tu contraseña actual'),
     newPassword: z
       .string()
       .min(8, 'La contraseña debe tener al menos 8 caracteres')
@@ -54,6 +55,7 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const [isPending, setIsPending] = useState(false);
   const [isPasswordPending, setIsPasswordPending] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -73,6 +75,7 @@ export default function ProfilePage() {
   const passwordForm = useForm<PasswordChangeFormData>({
     resolver: zodResolver(PasswordChangeSchema),
     defaultValues: {
+      currentPassword: '',
       newPassword: '',
       confirmPassword: '',
     },
@@ -120,7 +123,7 @@ export default function ProfilePage() {
 
     try {
       const result = await Promise.race([
-        updatePassword(data.newPassword),
+        updatePassword(data.currentPassword, data.newPassword),
         new Promise<{ error: Error }>((_, reject) =>
           setTimeout(() => {
             reject(new Error('Timeout: La solicitud tardó demasiado'))
@@ -265,6 +268,43 @@ export default function ProfilePage() {
         <CardContent>
           <Form {...passwordForm}>
             <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+              {/* Current Password */}
+              <FormField
+                control={passwordForm.control}
+                name="currentPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contraseña Actual</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          type={showCurrentPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          autoComplete="current-password"
+                          className="pr-10"
+                          {...field}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          aria-label={showCurrentPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               {/* New Password */}
               <FormField
                 control={passwordForm.control}

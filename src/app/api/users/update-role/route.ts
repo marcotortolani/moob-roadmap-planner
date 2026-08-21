@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import {
+  createServerSupabaseClient,
+  createAdminSupabaseClient,
+} from '@/lib/supabase/server'
 import { logAuditEvent, getIpAddress } from '@/lib/audit-logger'
 import { isSameOrigin, csrfRejected } from '@/lib/csrf'
 
@@ -12,12 +15,12 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient()
 
-    // Get current user
+    // SEC-06: getUser() valida el token contra el Auth server (no getSession()).
     const {
-      data: { session },
-    } = await supabase.auth.getSession()
+      data: { user: authUser },
+    } = await supabase.auth.getUser()
 
-    if (!session) {
+    if (!authUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
     }
 
@@ -25,7 +28,7 @@ export async function POST(request: NextRequest) {
     const { data: currentUser, error: userError } = await supabase
       .from('users')
       .select('role')
-      .eq('auth_user_id', session.user.id)
+      .eq('auth_user_id', authUser.id)
       .single()
 
     if (userError || !currentUser) {
@@ -76,7 +79,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Prevent changing own role
-    if (userToUpdate.auth_user_id === session.user.id) {
+    if (userToUpdate.auth_user_id === authUser.id) {
       return NextResponse.json(
         { error: 'No puedes modificar tu propio rol' },
         { status: 400 }
@@ -90,7 +93,11 @@ export async function POST(request: NextRequest) {
       currentUserRole: currentUser.role,
     })
 
-    const { data: updateData, error: updateError } = await supabase
+    // SEC-02: la columna `role` ya no es actualizable por el rol `authenticated`
+    // (REVOKE UPDATE (role)). El cambio de rol se hace con el service role,
+    // solo después de haber verificado que quien llama es ADMIN.
+    const adminSupabase = createAdminSupabaseClient()
+    const { data: updateData, error: updateError } = await adminSupabase
       .from('users')
       .update({ role: newRole, updated_at: new Date().toISOString() })
       .eq('id', userId)
@@ -125,8 +132,8 @@ export async function POST(request: NextRequest) {
       action: 'USER_ROLE_CHANGED',
       resourceType: 'user',
       resourceId: userId,
-      actorId: session.user.id,
-      actorEmail: session.user.email,
+      actorId: authUser.id,
+      actorEmail: authUser.email,
       ipAddress: getIpAddress(request),
       metadata: { newRole, previousRole: updateData[0]?.role },
     })

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { logAuditEvent, getIpAddress } from '@/lib/audit-logger'
+import { isSameOrigin, csrfRejected } from '@/lib/csrf'
 
 /**
  * Validate password complexity:
@@ -27,25 +29,22 @@ function validatePasswordComplexity(password: string): string | null {
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    console.log('🔐 [API change-password] Starting password change request')
+  // SEC-07: verificación de origen (CSRF) para una operación sensible.
+  if (!isSameOrigin(request)) {
+    const { error, status } = csrfRejected()
+    return NextResponse.json({ error }, { status })
+  }
 
+  try {
     const supabase = await createServerSupabaseClient()
 
-    // Get current user session
+    // SEC-06/SEC-07: getUser() valida el token contra el Auth server.
     const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession()
+      data: { user: authUser },
+      error: authErrorResult,
+    } = await supabase.auth.getUser()
 
-    console.log('🔐 [API change-password] Session check:', {
-      hasSession: !!session,
-      hasUser: !!session?.user,
-      error: sessionError,
-    })
-
-    if (sessionError || !session) {
-      console.error('🔐 [API change-password] No session:', sessionError)
+    if (authErrorResult || !authUser || !authUser.email) {
       return NextResponse.json(
         { error: 'No autenticado' },
         { status: 401 }
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Rate limit: 5 password changes per 15 minutes per user
-    const rateLimitKey = `change-password:${session.user.id}`
+    const rateLimitKey = `change-password:${authUser.id}`
     const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMITS.passwordChange)
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -74,12 +73,18 @@ export async function POST(request: NextRequest) {
 
     // Parse request body
     const body = await request.json()
-    const { newPassword } = body
+    const { currentPassword, newPassword } = body
 
     if (!newPassword || typeof newPassword !== 'string') {
-      console.error('🔐 [API change-password] Invalid password')
       return NextResponse.json(
         { error: 'Contraseña inválida' },
+        { status: 400 }
+      )
+    }
+
+    if (!currentPassword || typeof currentPassword !== 'string') {
+      return NextResponse.json(
+        { error: 'Debes ingresar tu contraseña actual' },
         { status: 400 }
       )
     }
@@ -87,14 +92,30 @@ export async function POST(request: NextRequest) {
     // Validate password complexity
     const complexityError = validatePasswordComplexity(newPassword)
     if (complexityError) {
-      console.error('🔐 [API change-password] Password complexity error:', complexityError)
       return NextResponse.json(
         { error: complexityError },
         { status: 400 }
       )
     }
 
-    console.log('🔐 [API change-password] Calling Supabase updateUser...')
+    // SEC-07: re-autenticar con la contraseña actual antes de permitir el cambio.
+    // Se usa un cliente aislado (sin cookies) para no alterar la sesión activa.
+    const verifyClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    )
+    const { error: reauthError } = await verifyClient.auth.signInWithPassword({
+      email: authUser.email,
+      password: currentPassword,
+    })
+
+    if (reauthError) {
+      return NextResponse.json(
+        { error: 'La contraseña actual es incorrecta' },
+        { status: 401 }
+      )
+    }
 
     // Update password with timeout
     const updatePromise = supabase.auth.updateUser({
@@ -134,15 +155,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log('🔐 [API change-password] Password updated successfully')
-
     // Audit log: password changed
     logAuditEvent({
       action: 'PASSWORD_CHANGED',
       resourceType: 'auth',
-      resourceId: session.user.id,
-      actorId: session.user.id,
-      actorEmail: session.user.email,
+      resourceId: authUser.id,
+      actorId: authUser.id,
+      actorEmail: authUser.email,
       ipAddress: getIpAddress(request),
     })
 

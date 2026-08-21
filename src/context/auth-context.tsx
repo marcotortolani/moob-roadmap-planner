@@ -26,7 +26,7 @@ interface AuthContextType {
   logout: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<{ error: Error | null }>
   resetPassword: (email: string) => Promise<{ error: Error | null }>
-  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<{ error: Error | null }>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -385,7 +385,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // Update password - using API route
-  const updatePassword = async (newPassword: string) => {
+  const updatePassword = async (currentPassword: string, newPassword: string) => {
     try {
       isUpdatingPassword.current = true
 
@@ -395,7 +395,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await fetch('/api/profile/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ currentPassword, newPassword }),
         signal: controller.signal,
       }).finally(() => {
         clearTimeout(timeoutId)

@@ -2,6 +2,10 @@ import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import type { ActionResult } from '@/lib/errors'
 import { success, failure, ValidationError } from '@/lib/errors'
 import { sendInvitationEmail } from '@/lib/sendgrid/service'
+import {
+  generateInvitationToken,
+  hashInvitationToken,
+} from '@/lib/email/invitation-token'
 
 export async function sendInvitation(
   email: string,
@@ -12,7 +16,8 @@ export async function sendInvitation(
   try {
     console.log('📧 [sendInvitation] Starting...', { email, role, sentById })
 
-    const supabase = createAdminSupabaseClient()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createAdminSupabaseClient() as any
 
     // ✅ OPTIMIZATION: Parallelize both validation queries (Sprint 2.2)
     // Check if user exists AND check for pending invitation in parallel
@@ -80,34 +85,36 @@ export async function sendInvitation(
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 7) // Expires in 7 days
 
-    // Generate unique ID and token
+    // Generate unique ID and token.
+    // SEC-03: el token viaja en claro en el enlace, pero en la BD se guarda su
+    // hash SHA-256 para que la fila expuesta no permita reconstruir el enlace.
     const invitationId = crypto.randomUUID()
-    const invitationToken = crypto.randomUUID()
+    const plainToken = generateInvitationToken()
+    const hashedToken = hashInvitationToken(plainToken)
 
-    console.log('📧 [sendInvitation] Creating invitation record...', { invitationId, invitationToken })
+    console.log('📧 [sendInvitation] Creating invitation record...', { invitationId })
     const { data: invitation, error: invError } = await supabase
       .from('invitations')
       .insert({
         id: invitationId,
         email,
         role,
-        token: invitationToken,
+        token: hashedToken,
         expires_at: expiresAt.toISOString(),
         sent_by_id: sentById,
       })
       .select()
       .single()
 
-    console.log('📧 [sendInvitation] Invitation record result:', { invitation, invError })
+    console.log('📧 [sendInvitation] Invitation record result:', { invitationId, invError })
 
     if (invError) {
       console.error('📧 [sendInvitation] Error creating invitation:', invError)
       throw invError
     }
 
-    // Generate invite link
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/signup?token=${invitation.token}`
-    console.log('📧 [sendInvitation] Generated invite link:', inviteLink)
+    // Generate invite link (usa el token en claro, nunca el hash almacenado)
+    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/signup?token=${plainToken}`
 
     // ✅ OPTIMIZATION: inviterName is now passed as parameter (Sprint 2.1)
     // This eliminates the N+1 query that was fetching inviter name here
@@ -153,12 +160,17 @@ export async function validateInvitationToken(
   token: string
 ): Promise<ActionResult<{ email: string; role: 'ADMIN' | 'USER' | 'GUEST' }>> {
   try {
-    const supabase = createAdminSupabaseClient()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createAdminSupabaseClient() as any
+
+    // SEC-03: en la BD solo vive el hash del token; hasheamos el token en claro
+    // recibido antes de compararlo.
+    const hashedToken = hashInvitationToken(token)
 
     const { data: invitation, error } = await supabase
       .from('invitations')
       .select('email, role, expires_at, status')
-      .eq('token', token)
+      .eq('token', hashedToken)
       .single()
 
     if (error || !invitation) {
@@ -180,7 +192,7 @@ export async function validateInvitationToken(
       await supabase
         .from('invitations')
         .update({ status: 'EXPIRED' })
-        .eq('token', token)
+        .eq('token', hashedToken)
 
       return failure(
         new ValidationError('token', 'Invitation expired'),
@@ -201,19 +213,103 @@ export async function validateInvitationToken(
   }
 }
 
-export async function acceptInvitation(token: string): Promise<ActionResult<void>> {
+/**
+ * Acepta una invitación y asigna el rol real al usuario recién creado.
+ *
+ * SEC-01: el rol NUNCA se confía desde el metadata del signup (el trigger fuerza
+ * 'USER'). Aquí se valida el token contra la fila `invitations` y se asigna el
+ * rol de esa fila server-side, con el service role.
+ *
+ * SEC-05: se filtra por status='PENDING' y expires_at > now(), se verifica que
+ * se actualizó exactamente 1 fila y que el usuario autenticado corresponde al
+ * email invitado.
+ *
+ * @param token      Token en claro recibido del cliente.
+ * @param authUserId `auth.users.id` del usuario autenticado que acepta.
+ * @param userEmail  Email del usuario autenticado (verificado con getUser()).
+ */
+export async function acceptInvitation(
+  token: string,
+  authUserId: string,
+  userEmail: string
+): Promise<ActionResult<void>> {
   try {
-    const supabase = createAdminSupabaseClient()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createAdminSupabaseClient() as any
 
-    const { error } = await supabase
+    const hashedToken = hashInvitationToken(token)
+    const nowISO = new Date().toISOString()
+
+    // 1. Buscar la invitación válida (pendiente y no expirada) por hash.
+    const { data: invitation, error: fetchError } = await supabase
+      .from('invitations')
+      .select('id, email, role, status, expires_at')
+      .eq('token', hashedToken)
+      .maybeSingle()
+
+    if (fetchError || !invitation) {
+      return failure(
+        new ValidationError('token', 'Invalid token'),
+        'Token de invitación inválido'
+      )
+    }
+
+    if (invitation.status !== 'PENDING') {
+      return failure(
+        new ValidationError('token', 'Invitation not pending'),
+        'Esta invitación ya no está disponible'
+      )
+    }
+
+    if (new Date(invitation.expires_at) < new Date()) {
+      return failure(
+        new ValidationError('token', 'Invitation expired'),
+        'Esta invitación ha expirado'
+      )
+    }
+
+    // 2. El usuario autenticado debe coincidir con el email invitado (SEC-05).
+    if (invitation.email.toLowerCase() !== userEmail.toLowerCase()) {
+      return failure(
+        new ValidationError('token', 'Email mismatch'),
+        'Esta invitación no corresponde a tu cuenta'
+      )
+    }
+
+    // 3. Asignar el rol real de la invitación al usuario (SEC-01), server-side.
+    const { data: updatedUsers, error: roleError } = await supabase
+      .from('users')
+      .update({ role: invitation.role, updated_at: nowISO })
+      .eq('auth_user_id', authUserId)
+      .select('id')
+
+    if (roleError || !updatedUsers || updatedUsers.length !== 1) {
+      console.error('Accept invitation: role assignment failed', roleError)
+      return failure(
+        new ValidationError('token', 'Role assignment failed'),
+        'No se pudo asignar el rol de la invitación'
+      )
+    }
+
+    // 4. Marcar ACCEPTED filtrando por estado/expiración y verificando 1 fila (SEC-05).
+    const { data: acceptedRows, error: updateError } = await supabase
       .from('invitations')
       .update({
         status: 'ACCEPTED',
-        accepted_at: new Date().toISOString(),
+        accepted_at: nowISO,
       })
-      .eq('token', token)
+      .eq('token', hashedToken)
+      .eq('status', 'PENDING')
+      .gt('expires_at', nowISO)
+      .select('id')
 
-    if (error) throw error
+    if (updateError || !acceptedRows || acceptedRows.length !== 1) {
+      console.error('Accept invitation: status update failed', updateError)
+      return failure(
+        new ValidationError('token', 'Failed to accept'),
+        'No se pudo aceptar la invitación'
+      )
+    }
 
     return success(undefined)
   } catch (error) {

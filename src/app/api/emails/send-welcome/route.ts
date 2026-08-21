@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendWelcomeEmail } from '@/lib/sendgrid/service'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/
 const VALID_ROLES = ['ADMIN', 'USER', 'GUEST'] as const
@@ -28,10 +29,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // SEC-08/SEC-06: verificar la sesión con getUser() (valida el token contra
+    // el Auth server) y exigir que el destinatario sea el propio usuario. Así
+    // un usuario autenticado no puede enviar "bienvenidas" a emails arbitrarios.
+    const supabase = await createServerSupabaseClient()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user || !user.email) {
+      return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
+    }
+
     const body = await request.json()
     const { email, firstName, role } = body
-
-    console.log('📧 [API] Received welcome email request:', { email, firstName, role })
 
     if (!email || !firstName || !role) {
       console.error('❌ [API] Missing required fields')
@@ -62,6 +74,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Invalid role' },
         { status: 400 }
+      )
+    }
+
+    // SEC-08: el destinatario debe ser el propio usuario autenticado.
+    if (email.toLowerCase() !== user.email.toLowerCase()) {
+      return NextResponse.json(
+        { error: 'No autorizado para enviar a ese destinatario' },
+        { status: 403 }
       )
     }
 

@@ -8,12 +8,12 @@ export async function GET(
   try {
     const supabase = await createServerSupabaseClient();
 
-    // Get current user session
+    // SEC-06: getUser() valida el token contra el Auth server (no getSession()).
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
 
-    if (!session) {
+    if (!authUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
 

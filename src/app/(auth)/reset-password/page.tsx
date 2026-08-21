@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { useAuth } from '@/context/auth-context'
+import { createClient } from '@/lib/supabase/client'
 import { Eye, EyeOff, CheckCircle2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -49,7 +49,7 @@ type ResetPasswordFormData = z.infer<typeof ResetPasswordSchema>
 function ResetPasswordForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { updatePassword } = useAuth()
+  const supabase = createClient()
   const { toast } = useToast()
   const [isPending, setIsPending] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -112,7 +112,12 @@ function ResetPasswordForm() {
     setIsPending(true)
 
     try {
-      const { error } = await updatePassword(data.password)
+      // Este flujo usa la sesión temporal de recuperación creada por el enlace
+      // de "olvidé mi contraseña", por lo que no corresponde pedir la
+      // contraseña actual (el usuario no la recuerda). Se actualiza
+      // directamente vía Supabase en lugar del endpoint de cambio de
+      // contraseña autenticado (que sí exige la contraseña actual).
+      const { error } = await supabase.auth.updateUser({ password: data.password })
 
       if (error) {
         toast({

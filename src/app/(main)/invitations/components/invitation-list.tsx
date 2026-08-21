@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   XCircle,
   Ban,
-  Copy,
   Trash2,
   MoreVertical,
   RefreshCw,
@@ -114,14 +113,6 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
   const [isDeleting, setIsDeleting] = useState(false)
   const [resendingId, setResendingId] = useState<string | null>(null)
 
-  const copyInviteLink = (token: string) => {
-    const inviteLink = `${window.location.origin}/signup?token=${token}`
-    navigator.clipboard.writeText(inviteLink)
-    toast({
-      title: 'Enlace copiado',
-      description: 'El enlace de invitación ha sido copiado al portapapeles',
-    })
-  }
 
   const handleRevoke = async () => {
     if (!selectedInvitation) return
@@ -371,12 +362,9 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
                         <DropdownMenuContent align="end">
                           {invitation.status === 'PENDING' && !expired && (
                             <>
-                              <DropdownMenuItem
-                                onClick={() => copyInviteLink(invitation.token)}
-                              >
-                                <Copy className="mr-2 h-4 w-4" />
-                                Copiar enlace
-                              </DropdownMenuItem>
+                              {/* SEC-03: el token se guarda hasheado; el enlace en
+                                  claro solo existe al crear/reenviar la invitación,
+                                  no puede reconstruirse desde la lista. */}
                               <DropdownMenuItem
                                 onClick={() => {
                                   setSelectedInvitation(invitation)

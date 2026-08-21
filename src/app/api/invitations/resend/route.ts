@@ -2,17 +2,33 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { sendInvitationEmail } from '@/lib/sendgrid/service'
 import { logAuditEvent, getIpAddress } from '@/lib/audit-logger'
+import { isSameOrigin, csrfRejected } from '@/lib/csrf'
+import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import {
+  generateInvitationToken,
+  hashInvitationToken,
+} from '@/lib/email/invitation-token'
+
+// SEC-09: validar que el id es un UUID válido antes de tocar la BD.
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(request: NextRequest) {
+  // SEC-09: verificación de origen (CSRF) para una operación sensible.
+  if (!isSameOrigin(request)) {
+    const { error, status } = csrfRejected()
+    return NextResponse.json({ error }, { status })
+  }
+
   try {
     const supabase = await createServerSupabaseClient()
 
-    // Check authentication
+    // SEC-06: getUser() valida el token contra el Auth server (no getSession()).
     const {
-      data: { session },
-    } = await supabase.auth.getSession()
+      data: { user: authUser },
+    } = await supabase.auth.getUser()
 
-    if (!session) {
+    if (!authUser) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
     }
 
@@ -20,7 +36,7 @@ export async function POST(request: NextRequest) {
     const { data: currentUser } = await supabase
       .from('users')
       .select('id, role, first_name, last_name')
-      .eq('auth_user_id', session.user.id)
+      .eq('auth_user_id', authUser.id)
       .single()
 
     if (!currentUser || currentUser.role !== 'ADMIN') {
@@ -30,13 +46,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // SEC-09: rate limit por admin.
+    const rateLimit = checkRateLimit(
+      `resend-invitation:${currentUser.id}`,
+      RATE_LIMITS.invitationSend
+    )
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: `Demasiadas solicitudes. Espera ${rateLimit.retryAfterSeconds} segundos.` },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
+      )
+    }
+
     // Parse body
     const body = await request.json()
     const { invitationId } = body
 
-    if (!invitationId) {
+    if (!invitationId || typeof invitationId !== 'string' || !UUID_REGEX.test(invitationId)) {
       return NextResponse.json(
-        { error: 'ID de invitación requerido' },
+        { error: 'ID de invitación inválido' },
         { status: 400 }
       )
     }
@@ -66,8 +94,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Generate new token and expiration
-    const newToken = crypto.randomUUID()
+    // Generate new token and expiration.
+    // SEC-03: el token viaja en claro en el enlace, pero en la BD se guarda su hash.
+    const plainToken = generateInvitationToken()
+    const hashedToken = hashInvitationToken(plainToken)
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 7)
 
@@ -75,7 +105,7 @@ export async function POST(request: NextRequest) {
     const { error: updateError } = await adminSupabase
       .from('invitations')
       .update({
-        token: newToken,
+        token: hashedToken,
         expires_at: expiresAt.toISOString(),
         status: 'PENDING',
       })
@@ -89,7 +119,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/signup?token=${newToken}`
+    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/signup?token=${plainToken}`
     const inviterName =
       currentUser.first_name && currentUser.last_name
         ? `${currentUser.first_name} ${currentUser.last_name}`.trim()
@@ -114,7 +144,7 @@ export async function POST(request: NextRequest) {
       resourceType: 'invitation',
       resourceId: invitationId,
       actorId: currentUser.id,
-      actorEmail: session.user.email,
+      actorEmail: authUser.email,
       ipAddress: getIpAddress(request),
       metadata: {
         resent: true,
@@ -125,11 +155,12 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    // SEC-09: no devolver el token (queda en historiales/logs). El enlace se
+    // envía por email; el admin no necesita el token en la respuesta.
     return NextResponse.json({
       success: true,
-      inviteLink,
       emailSent: emailResult.success,
-      data: { invitationId, newToken },
+      data: { invitationId },
     })
   } catch (error) {
     console.error('[Resend invitation] Unexpected error:', error)

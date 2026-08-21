@@ -374,27 +374,12 @@ async function updateProduct({ id, ...updates }: Partial<Product> & { id: string
   // Skip session check - RLS will handle permissions
   // (getSession() was causing intermittent hangs)
 
-  const updatePromise = supabase
+  const { data: updatedData, error } = await supabase
     .from('products')
     .update(updateData)
     .eq('id', id)
     .select()
     .single()
-
-  // Add 10 second timeout
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('UPDATE timeout after 10 seconds')), 10000)
-  )
-
-  let updatedData, error
-  try {
-    const result = await Promise.race([updatePromise, timeoutPromise]) as any
-    updatedData = result.data
-    error = result.error
-  } catch (timeoutError) {
-    console.error('⏱️ Timeout updating product:', timeoutError)
-    throw timeoutError
-  }
 
   if (error) {
     console.error('Error updating product:', error)
@@ -501,15 +486,13 @@ export function useUpdateProduct() {
 
       if (statusChangedToLive) {
         // Send product LIVE notification via API route (fire-and-forget)
+        // SEC-04: el servidor lee los datos del producto desde la BD por id;
+        // no confiamos en el contenido del body para armar el email.
         fetch('/api/emails/send-product-live', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            productName: data.name,
-            productUrl: data.productiveUrl,
-            operator: data.operator,
-            country: data.country,
-            language: data.language,
+            productId: data.id,
           }),
         }).catch(error => {
           console.error('Failed to send product LIVE emails:', error)

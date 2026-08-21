@@ -1,7 +1,7 @@
 # Roadmap — Roadmap Planner App
 
 Documento vivo de planificación. Se actualiza junto con `CHANGELOG.md` en cada release.
-Última revisión: 2026-03-09 · Versión actual: v0.8.0
+Última revisión: 2026-03-10 · Versión actual: v0.8.7
 
 ---
 
@@ -80,6 +80,85 @@ Documento vivo de planificación. Se actualiza junto con `CHANGELOG.md` en cada 
 
 ---
 
+## Sprint 9 — Performance & Scalability: Data Layer Overhaul (v0.9.0)
+
+> **Estado:** Planificado · Target: v0.9.0
+
+### Contexto del problema
+
+La app fetcha **todos** los productos en una sola request sin importar la vista activa ni los filtros aplicados. Con ~20 productos es aceptable, pero a 50-100 el payload crece con milestones/custom_urls embebidos, el cálculo de métricas en el frontend escala linealmente, y el calendario nunca libera datos de meses no visibles.
+
+**Problemas concretos:**
+- `fetchProducts()` no aplica `year`/`quarter` a la query DB (están en la interfaz pero nunca se usan)
+- `useProductFiltering` llama `useProducts()` sin filtros → toda la filtración es client-side
+- `ProductCalendar` recibe TODOS los productos sin filtrar desde el componente padre
+- El dashboard calcula 12 métricas en JS con `useMemo()` sobre todos los productos
+- No existe React Query Persist ni ningún mecanismo de cache en localStorage
+
+### Área 1 — Server-side Filtering + React Query Persist
+
+- Instalar `@tanstack/react-query-persist-client` y `@tanstack/query-sync-storage-persister`
+- Crear `src/components/providers/query-provider.tsx` con `PersistQueryClientProvider`
+  - Cache key: `roadmap-rq-cache-v1`, TTL: 24h, buster: `process.env.NEXT_PUBLIC_APP_VERSION`
+- Agregar filtrado server-side por `year`/`quarter` en `fetchProducts()` via overlap check en Postgres:
+  `start_date <= qEnd AND end_date >= qStart` — usa índice `idx_products_dates` existente
+- Actualizar `useProductFiltering` para pasar `year`/`quarter` a `useProducts()`
+  - Status/operator/country/language siguen client-side (dataset pequeño, sin loading state extra)
+- **UX resultante:** Primera carga instantánea desde localStorage persist. Cambiar año → loading ~200ms y cacheo.
+
+### Área 2 — Calendario con query propia y prefetch de meses adyacentes
+
+- Agregar `fetchProductsByDateRange(start: Date, end: Date)` en `use-products.ts`
+- Nuevo hook `useProductsByMonth(currentMonth: Date)`:
+  - Range: días visibles del mes (incluyendo padding semanal con `startOfWeek`/`endOfWeek`)
+  - `staleTime: 5min`, `gcTime: 30min` — mantiene meses navegados en cache
+  - Prefetch automático del mes siguiente y anterior en `useEffect`
+  - Query key: `['products', 'calendar', 'yyyy-MM', userId]`
+- Actualizar `ProductCalendar`: usar `useProductsByMonth()` internamente, eliminar prop `products`
+- Actualizar `src/app/(main)/page.tsx`: `<ProductCalendar>` ya no recibe prop `products`
+
+### Área 3 — Dashboard con Postgres RPC
+
+- **Nuevo SQL:** `sql/schema/create-dashboard-metrics-rpc.sql`
+  - Función `get_dashboard_metrics(p_year INT DEFAULT NULL, p_quarter INT DEFAULT NULL) RETURNS JSONB`
+  - Retorna en un objeto JSONB: `total`, `planned`, `in_progress`, `demo_ok`, `live`, `completion_rate`, `avg_duration_days`, `total_milestones`, `completed_milestones`, `milestone_completion_rate`, `by_status[]`, `by_country[]`, `by_operator[]`, `timeline_health{delayed, upcoming, on_time}`, `weekly_throughput[]`
+  - `GRANT EXECUTE ON FUNCTION get_dashboard_metrics(INT, INT) TO authenticated`
+  - **Nota:** usar `'DEMO_OK'` (no `'DEMO'`) para coincidir con `Status` enum del frontend
+- **Nuevo hook:** `src/hooks/queries/use-dashboard-metrics-query.ts`
+  - `useDashboardMetricsQuery(year?, quarter?)` via `supabase.rpc('get_dashboard_metrics', {...})`
+  - `staleTime: 5min`, `gcTime: 15min`
+- **Actualizar** `src/app/(main)/dashboard/page.tsx`:
+  - Reemplazar `useProducts()` + `useDashboardMetrics()` por `useDashboardMetricsQuery(year, quarter)`
+  - Eliminar `filteredProducts` useMemo (year/quarter filtrados en RPC)
+  - KPI cards, timeline health y weekly throughput leen del objeto RPC directamente
+  - Charts que requieren datos por producto siguen con `useProducts({ year, quarter })` + filtro client-side por search/language
+- **Eliminar** `src/hooks/use-dashboard-metrics.ts` (reemplazado por RPC)
+
+### Archivos a modificar/crear
+
+| Archivo | Cambio |
+|---------|--------|
+| `package.json` | + persist-client + sync-storage-persister; bump a v0.9.0 |
+| `src/components/providers/query-provider.tsx` | **NUEVO** — PersistQueryClientProvider |
+| `src/app/layout.tsx` | Usar `QueryProvider` en lugar de `ReactQueryProvider` |
+| `src/hooks/queries/use-products.ts` | + date range filter + `fetchProductsByDateRange` + `useProductsByMonth` |
+| `src/hooks/use-product-filtering.ts` | Pasar `year`/`quarter` a `useProducts()` |
+| `src/components/product-calendar.tsx` | Usar `useProductsByMonth()`, eliminar prop `products` |
+| `src/app/(main)/page.tsx` | `<ProductCalendar>` sin prop products |
+| `src/hooks/queries/use-dashboard-metrics-query.ts` | **NUEVO** — hook RPC |
+| `src/app/(main)/dashboard/page.tsx` | Usar `useDashboardMetricsQuery`, simplificar filtrado |
+| `src/hooks/use-dashboard-metrics.ts` | **ELIMINAR** |
+| `sql/schema/create-dashboard-metrics-rpc.sql` | **NUEVO** — función Postgres |
+| `CHANGELOG.md` + `package.json` | Bump version → v0.9.0 |
+
+### Consideraciones post-sprint
+
+- **Milestone loading en lista:** mejora futura con `count(*)` como subquery en lugar de traer todos los campos de cada milestone en la query de lista
+- **Supabase Realtime:** evolución natural — cambios de un usuario visibles en otros sin recargar
+- **Search server-side:** evaluar si dataset supera 500 productos (hoy innecesario)
+
+---
+
 ## Mejoras Planificadas
 
 ### ~~FEAT-01~~ ✅ Infraestructura de tests (Vitest)
@@ -134,12 +213,9 @@ Documento vivo de planificación. Se actualiza junto con `CHANGELOG.md` en cada 
 
 ## Backlog (sin prioridad definida)
 
-- Notificaciones in-app (además de email) cuando cambia el estado de un producto
+- Enviar mail cuando se crea un producto nuevo
 - Vista Kanban como tercera opción de visualización
 - Comentarios en productos (thread por producto)
-- Integración con Slack / webhook para notificaciones de cambios
-- Dark mode completo (actualmente parcial)
-- Internacionalización (i18n) — actualmente solo español
 
 ---
 
