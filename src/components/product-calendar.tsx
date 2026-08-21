@@ -34,7 +34,9 @@ import type { Product, Holiday } from '@/lib/types'
 
 export function ProductCalendar({ products }: { products: Product[] }) {
   const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    null,
+  )
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false)
 
   const { user } = useAuth()
@@ -119,8 +121,15 @@ export function ProductCalendar({ products }: { products: Product[] }) {
 
   // Handler for selecting product
   const handleSelectProduct = useCallback((product: Product) => {
-    setSelectedProduct(product)
+    setSelectedProductId(product.id)
   }, [])
+
+  // Derive the selected product from the current list so it stays fresh
+  // after edits (avoids showing a stale copy).
+  const selectedProduct = useMemo(
+    () => products.find((p) => p.id === selectedProductId) ?? null,
+    [products, selectedProductId],
+  )
 
   // Empty state
   if (products.length === 0) {
@@ -177,7 +186,7 @@ export function ProductCalendar({ products }: { products: Product[] }) {
         <ProductDetailModal
           product={selectedProduct}
           isOpen={!!selectedProduct}
-          onClose={() => setSelectedProduct(null)}
+          onClose={() => setSelectedProductId(null)}
         />
       )}
       <HolidayManagementModal

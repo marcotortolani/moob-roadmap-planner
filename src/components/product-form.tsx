@@ -239,7 +239,7 @@ export default function ProductForm({ product }: { product?: Product }) {
                     </FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
+                      value={field.value}
                     >
                       <FormControl>
                         <SelectTrigger aria-label="Estado del producto">

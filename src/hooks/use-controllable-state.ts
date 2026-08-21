@@ -60,8 +60,9 @@ function useUncontrolledState<T>({
         if (prevValueRef.current !== nextValueResolved) {
           prevValueRef.current = nextValueResolved;
           uncontrolledState[1](nextValue);
-          if (onChange && nextValueResolved !== undefined) {
-            onChange(nextValueResolved);
+          if (onChange) {
+            // Propagar también `undefined` (p. ej. al limpiar una fecha).
+            onChange(nextValueResolved as T);
           }
         }
       },

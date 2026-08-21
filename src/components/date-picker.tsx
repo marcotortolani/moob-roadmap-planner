@@ -53,9 +53,17 @@ export function DatePicker({
   const [month, setMonth] = React.useState<Date | undefined>(value);
   const [inputValue, setInputValue] = React.useState(formatDate(value));
   const [inputError, setInputError] = React.useState(false);
+  const isFocusedRef = React.useRef(false);
 
-  // Sincronizar inputValue cuando cambia value desde fuera
+  // Sincronizar inputValue cuando cambia value desde fuera.
+  // Sólo cuando el input NO tiene foco, para no pisar lo que el usuario escribe.
   React.useEffect(() => {
+    if (isFocusedRef.current) {
+      if (value) {
+        setMonth(value);
+      }
+      return;
+    }
     setInputValue(formatDate(value));
     if (value) {
       setMonth(value);
@@ -95,21 +103,24 @@ export function DatePicker({
       } else {
         setInputError(true);
       }
-    } else {
-      // Si no está completo, limpiar el valor
-      setValue(undefined);
     }
+    // Si no está completo, NO limpiamos el valor en cada tecla:
+    // eso se resuelve en onBlur para no vaciar el input al editar.
   };
 
   const handleInputBlur = () => {
+    isFocusedRef.current = false;
     // Validar al perder el foco
     if (inputValue.length > 0 && inputValue.length < 10) {
+      // Fecha incompleta al salir del campo: es inválida y se limpia el valor.
       setInputError(true);
+      setValue(undefined);
     } else if (inputValue.length === 10) {
       const parsedDate = parse(inputValue, DATE_FORMAT, new Date());
-      
+
       if (!isValidDate(parsedDate)) {
         setInputError(true);
+        setValue(undefined);
       } else {
         setInputError(false);
         // Reformatear para asegurar formato correcto
@@ -122,6 +133,7 @@ export function DatePicker({
   };
 
   const handleInputFocus = () => {
+    isFocusedRef.current = true;
     setInputError(false);
   };
 

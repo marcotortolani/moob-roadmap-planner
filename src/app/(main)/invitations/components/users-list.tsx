@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { formatDistanceToNow } from 'date-fns'
+import { formatDistanceToNow, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Trash2, Edit, MoreVertical, User as UserIcon } from 'lucide-react'
 
@@ -265,7 +265,9 @@ export function UsersList({ users, currentUserId, onUpdate }: UsersListProps) {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {formatDistanceToNow(new Date(user.created_at + 'Z'), {
+                        {/* FN-10: parse once with parseISO; blindly appending
+                            'Z' broke timestamps that already carried an offset. */}
+                        {formatDistanceToNow(parseISO(user.created_at), {
                           addSuffix: true,
                           locale: es,
                         })}

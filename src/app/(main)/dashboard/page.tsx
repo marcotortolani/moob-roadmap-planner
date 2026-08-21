@@ -112,7 +112,12 @@ const cardVariants = {
 
 export default function DashboardPage() {
   // Use React Query (same cache as main page) instead of localStorage
-  const { data: allProducts = [], isLoading: loading } = useProducts()
+  const {
+    data: allProducts = [],
+    isLoading: loading,
+    isError,
+    refetch,
+  } = useProducts()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [languageFilter, setLanguageFilter] = useState('all')
@@ -219,6 +224,31 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">Cargando...</div>
+    )
+  }
+
+  // FN-06: estado de error de carga (con reintento), distinto de un
+  // dashboard vacío por falta de productos.
+  if (isError) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="flex flex-col items-center gap-3 border-3 border-dashed border-destructive shadow-neo-md p-8 text-center">
+          <h3 className="text-2xl font-bold tracking-tight font-headline uppercase text-destructive">
+            Error al cargar el dashboard
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            No pudimos obtener los datos. Revisa tu conexión e inténtalo de
+            nuevo.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-1 inline-flex items-center border-2 border-black bg-white px-4 py-2 text-sm font-bold uppercase shadow-neo-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
     )
   }
 

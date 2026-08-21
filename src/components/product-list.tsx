@@ -42,6 +42,9 @@ interface ProductListProps {
   selectionMode?: boolean
   isSelected?: (productId: string) => boolean
   onToggleSelection?: (productId: string) => void
+  // FN-06: error state distinct from empty state
+  isError?: boolean
+  onRetry?: () => void
 }
 
 export const ProductList = memo(function ProductList({
@@ -51,6 +54,8 @@ export const ProductList = memo(function ProductList({
   selectionMode = false,
   isSelected,
   onToggleSelection,
+  isError = false,
+  onRetry,
 }: ProductListProps) {
   // Memoize expensive year/quarter grouping calculations
   const productsByYear = useMemo(() => {
@@ -109,6 +114,33 @@ export const ProductList = memo(function ProductList({
 
     return byQuarter
   }, [products, yearFilter, quarterFilter])
+
+  // FN-06: mostrar un estado de error de carga (con reintento) distinto
+  // del empty state "No tienes productos".
+  if (isError) {
+    return (
+      <div className="flex flex-1 items-center justify-center border-3 border-dashed border-destructive shadow-neo-md p-8">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <h3 className="text-2xl font-bold tracking-tight font-headline uppercase text-destructive">
+            Error al cargar los productos
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            No pudimos obtener tu roadmap. Revisa tu conexión e inténtalo de
+            nuevo.
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 inline-flex items-center border-2 border-black bg-white px-4 py-2 text-sm font-bold uppercase shadow-neo-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   if (products.length === 0) {
     return (

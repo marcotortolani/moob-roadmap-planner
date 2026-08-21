@@ -23,6 +23,22 @@ interface ExportOptions {
 }
 
 /**
+ * DATA-08: Prevención de inyección de fórmulas en CSV/XLSX.
+ *
+ * Excel/Sheets ejecutan como fórmula cualquier celda cuyo primer carácter
+ * sea `= + - @` o un carácter de control (`\t`, `\r`). Prefijamos esas
+ * celdas con una comilla simple para forzar su interpretación como texto.
+ */
+function sanitizeCell(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  const str = String(value)
+  if (str.length > 0 && /^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`
+  }
+  return str
+}
+
+/**
  * Preparar datos de productos para exportación
  */
 function prepareProductData(
@@ -35,9 +51,9 @@ function prepareProductData(
     const country = COUNTRIES.find((c) => c.code === product.country)
 
     const row: any = {
-      Nombre: product.name,
+      Nombre: sanitizeCell(product.name),
       Estado: product.status,
-      Operador: product.operator,
+      Operador: sanitizeCell(product.operator),
       País: country?.name || product.country,
       Idioma: getLanguageName(product.language),
       'Fecha Inicio': format(product.startDate, 'dd/MM/yyyy', { locale: es }),
@@ -45,7 +61,7 @@ function prepareProductData(
     }
 
     if (includeComments && product.comments) {
-      row.Comentarios = product.comments
+      row.Comentarios = sanitizeCell(product.comments)
     }
 
     if (includeUrls) {
@@ -74,20 +90,20 @@ function prepareProductData(
             `${m.name} (${format(m.startDate, 'dd/MM/yyyy')} - ${format(m.endDate, 'dd/MM/yyyy')}): ${m.status}`
         )
         .join('; ')
-      row.Milestones = milestonesText
+      row.Milestones = sanitizeCell(milestonesText)
     }
 
     // Custom URLs
     if (product.customUrls && product.customUrls.length > 0) {
       const customUrlsText = product.customUrls
-        .map((u) => `${u.label}: ${u.url}`)
+        .map((u) => `${sanitizeCell(u.label)}: ${u.url}`)
         .join('; ')
       row['URLs Personalizadas'] = customUrlsText
     }
 
     // Metadata
-    row['Creado Por'] = product.createdBy
-    row['Actualizado Por'] = product.updatedBy || '-'
+    row['Creado Por'] = product.createdBy?.name ?? '-'
+    row['Actualizado Por'] = product.updatedBy?.name ?? '-'
     row['Fecha Creación'] = format(
       product.createdAt || new Date(),
       'dd/MM/yyyy HH:mm',
@@ -242,7 +258,7 @@ export function generateRoadmapStats(products: Product[]) {
 
   const countryCounts = products.reduce(
     (acc, p) => {
-      const country = COUNTRIES.find((c) => c.code === product.country)
+      const country = COUNTRIES.find((c) => c.code === p.country)
       const countryName = country?.name || p.country
       acc[countryName] = (acc[countryName] || 0) + 1
       return acc

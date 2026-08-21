@@ -215,7 +215,10 @@ export const ProductCard = memo(function ProductCard({
                 {formattedStartDate} - {formattedEndDate}
               </CardDescription>
             </button>
-            <div className="flex items-center gap-2">
+            <div
+              className="flex items-center gap-2"
+              onClick={(e) => e.stopPropagation()}
+            >
               {status && (
                 <Badge variant={getStatusBadgeVariant(product.status)}>
                   {status.label}

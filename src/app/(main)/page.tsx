@@ -44,6 +44,8 @@ function ProductsData({ view }: { view: string }) {
     products,
     filteredAndSortedProducts,
     loading,
+    isError,
+    refetch,
     searchTerm,
     statusFilter,
     operatorFilter,
@@ -82,30 +84,55 @@ function ProductsData({ view }: { view: string }) {
   } = useBulkSelection(filteredAndSortedProducts)
 
   // Handlers for bulk actions
+  // FN-07: usar Promise.allSettled para tolerar fallos parciales sin abortar
+  // el resto ni dejar promesas rechazadas sin manejar. El toast refleja los
+  // resultados realmente confirmados, no los seleccionados.
   const handleDeleteSelected = useCallback(async () => {
     const productIds = Array.from(selectedIds)
 
-    for (const id of productIds) {
-      await deleteProductMutation.mutateAsync(id)
+    const results = await Promise.allSettled(
+      productIds.map((id) => deleteProductMutation.mutateAsync(id))
+    )
+    const succeeded = results.filter((r) => r.status === 'fulfilled').length
+    const failed = results.length - succeeded
+
+    if (failed === 0) {
+      toast.success(`${succeeded} productos eliminados`)
+    } else if (succeeded === 0) {
+      toast.error(`No se pudo eliminar ningún producto (${failed} fallaron)`)
+    } else {
+      toast.warning(`${succeeded} eliminados, ${failed} fallaron`)
     }
 
-    toast.success(`${productIds.length} productos eliminados`)
     clearSelection()
     setSelectionMode(false)
   }, [selectedIds, deleteProductMutation, clearSelection])
 
   const handleChangeStatus = useCallback(
     async (status: Status) => {
-      for (const product of selectedProducts) {
-        await updateProductMutation.mutateAsync({
-          ...product,
-          status,
-        })
+      const results = await Promise.allSettled(
+        selectedProducts.map((product) =>
+          updateProductMutation.mutateAsync({
+            ...product,
+            status,
+          })
+        )
+      )
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length
+      const failed = results.length - succeeded
+
+      if (failed === 0) {
+        toast.success(
+          `${succeeded} productos actualizados a "${status}"`
+        )
+      } else if (succeeded === 0) {
+        toast.error(
+          `No se pudo actualizar ningún producto (${failed} fallaron)`
+        )
+      } else {
+        toast.warning(`${succeeded} actualizados, ${failed} fallaron`)
       }
 
-      toast.success(
-        `${selectedProducts.length} productos actualizados a "${status}"`
-      )
       clearSelection()
       setSelectionMode(false)
     },
@@ -346,6 +373,8 @@ function ProductsData({ view }: { view: string }) {
               selectionMode={selectionMode}
               isSelected={isSelected}
               onToggleSelection={toggleSelection}
+              isError={isError}
+              onRetry={() => refetch()}
             />
           )}
         </ViewTransitionWrapper>

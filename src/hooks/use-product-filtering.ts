@@ -18,7 +18,13 @@ export function useProductFiltering() {
   // Fetch products using React Query
   // Use isPending (not isLoading) so the skeleton shows both while auth
   // initializes (query disabled) and during the actual first fetch.
-  const { data: products = [], isPending: loading } = useProducts()
+  const {
+    data: products = [],
+    isPending: loading,
+    isError,
+    error,
+    refetch,
+  } = useProducts()
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('')
@@ -199,6 +205,9 @@ export function useProductFiltering() {
     products,
     filteredAndSortedProducts,
     loading,
+    isError,
+    error,
+    refetch,
 
     // Filter states
     searchTerm,

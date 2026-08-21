@@ -96,7 +96,7 @@ export function ProductMilestonesSection({
                   <FormLabel>Estado Hito</FormLabel>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={field.value}
+                    value={field.value}
                   >
                     <FormControl>
                       <SelectTrigger aria-label={`Estado del hito ${index + 1}`}>

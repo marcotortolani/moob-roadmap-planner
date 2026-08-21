@@ -41,7 +41,10 @@ export function useBusinessDaysCalculator(
 
       const startDate = form.watch('startDate')
       if (startDate) {
-        const endDate = addBusinessDays(startDate, count - 1, holidays)
+        // Duration must be at least 1 business day; otherwise count-1 becomes
+        // negative and addBusinessDays throws (FN-03).
+        const safeCount = Math.max(1, count)
+        const endDate = addBusinessDays(startDate, safeCount - 1, holidays)
         form.setValue('endDate', endDate)
       }
     },
@@ -55,7 +58,8 @@ export function useBusinessDaysCalculator(
 
       // Auto-calculate end date when start date changes
       if (date && businessDaysCount > 0) {
-        const endDate = addBusinessDays(date, businessDaysCount - 1, holidays)
+        const safeCount = Math.max(1, businessDaysCount)
+        const endDate = addBusinessDays(date, safeCount - 1, holidays)
         form.setValue('endDate', endDate)
       }
     },

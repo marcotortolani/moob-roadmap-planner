@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { formatDistanceToNow, differenceInDays, differenceInHours, differenceInMinutes } from 'date-fns'
+import { parseISO, differenceInDays, differenceInHours, differenceInMinutes } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   Clock,
@@ -227,14 +227,18 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
     }
   }
 
-  const isExpired = (expiresAt: string) => {
-    return new Date(expiresAt) < new Date()
+  // FN-10: the timestamp is parsed ONCE per row with parseISO (which correctly
+  // handles ISO strings that already carry an offset) and the resulting Date is
+  // reused by the three helpers. Mixing `new Date(x)` and `new Date(x + 'Z')`
+  // over the same field could show "expira en 3 h" and "Expirada" at once, or
+  // produce Invalid Date when the value already had an offset.
+  const isExpired = (expires: Date) => {
+    return expires < new Date()
   }
 
   // Derives "last sent" time from expires_at - 7 days, so resends show the correct time
-  const formatSentTime = (expiresAt: string) => {
+  const formatSentTime = (expires: Date) => {
     const now = new Date()
-    const expires = new Date(expiresAt + 'Z')
     const sent = new Date(expires.getTime() - 7 * 24 * 60 * 60 * 1000)
 
     const days = differenceInDays(now, sent)
@@ -254,9 +258,8 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
     }
   }
 
-  const formatExpiresTime = (expiresAt: string) => {
+  const formatExpiresTime = (expires: Date) => {
     const now = new Date()
-    const expires = new Date(expiresAt + 'Z')
 
     const days = differenceInDays(expires, now)
     const hours = differenceInHours(expires, now)
@@ -317,7 +320,8 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
                 const roleConfig =
                   ROLE_CONFIG[invitation.role as keyof typeof ROLE_CONFIG]
                 const StatusIcon = statusConfig.icon
-                const expired = isExpired(invitation.expires_at)
+                const expiresAt = parseISO(invitation.expires_at)
+                const expired = isExpired(expiresAt)
 
                 return (
                   <TableRow key={invitation.id}>
@@ -343,14 +347,14 @@ export function InvitationList({ invitations, onRevoke, onResend, onDelete }: In
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {formatSentTime(invitation.expires_at)}
+                      {formatSentTime(expiresAt)}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {invitation.status === 'ACCEPTED'
                         ? '-'
                         : invitation.status === 'EXPIRED' || expired
                           ? 'Expirada'
-                          : formatExpiresTime(invitation.expires_at)}
+                          : formatExpiresTime(expiresAt)}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>

@@ -85,18 +85,22 @@ export function useCalendarDrag({
       let newStartDate: Date
       let newEndDate: Date
 
+      // Duration must be at least 1 business day so count-1 never goes negative
+      // (addBusinessDays/subtractBusinessDays throw on negatives, FN-03).
+      const safeDuration = Math.max(1, dragState.originalDuration)
+
       if (dragState.type === 'first') {
         newStartDate = new Date(targetDate)
         newEndDate = addBusinessDays(
           targetDate,
-          dragState.originalDuration - 1,
+          safeDuration - 1,
           holidays,
         )
       } else {
         newEndDate = new Date(targetDate)
         newStartDate = subtractBusinessDays(
           targetDate,
-          dragState.originalDuration - 1,
+          safeDuration - 1,
           holidays,
         )
       }
@@ -130,18 +134,20 @@ export function useCalendarDrag({
       let newStartDate: Date
       let newEndDate: Date
 
+      const safeDuration = Math.max(1, dragState.originalDuration)
+
       if (dragState.type === 'first') {
         newStartDate = new Date(targetDate)
         newEndDate = addBusinessDays(
           targetDate,
-          dragState.originalDuration - 1,
+          safeDuration - 1,
           holidays,
         )
       } else {
         newEndDate = new Date(targetDate)
         newStartDate = subtractBusinessDays(
           targetDate,
-          dragState.originalDuration - 1,
+          safeDuration - 1,
           holidays,
         )
       }

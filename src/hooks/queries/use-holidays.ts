@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { parseISO, startOfDay, addDays, differenceInDays } from 'date-fns'
+import { parseISO, startOfDay, addDays, differenceInDays, format } from 'date-fns'
 import type { Holiday, HolidayFormData } from '@/lib/types'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/context/auth-context'
@@ -87,7 +87,10 @@ async function createHoliday(
       const currentDate = addDays(startDate, i)
       holidaysToInsert.push({
         id: crypto.randomUUID(),
-        date: currentDate.toISOString(),
+        // Date-only string (no time/zone): sending an ISO instant shifted the
+        // holiday to the previous day in UTC+ zones because local midnight
+        // falls on the day before in UTC (DATA-06).
+        date: format(currentDate, 'yyyy-MM-dd'),
         name: holidayData.name,
       })
     }
@@ -120,7 +123,8 @@ async function createHoliday(
     .from('holidays')
     .insert({
       id: newId,
-      date: holidayData.date.toISOString(),
+      // Date-only string to avoid the UTC day-shift (DATA-06).
+      date: format(holidayData.date, 'yyyy-MM-dd'),
       name: holidayData.name,
     })
     .select()
@@ -195,7 +199,8 @@ async function updateHoliday({
   const { data: updated, error } = await supabase
     .from('holidays')
     .update({
-      date: startOfDay(data.date).toISOString(),
+      // Date-only string to avoid the UTC day-shift (DATA-06).
+      date: format(data.date, 'yyyy-MM-dd'),
       name: data.name,
     })
     .eq('id', id)

@@ -1,7 +1,7 @@
 // src/app/profile/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -71,6 +71,20 @@ export default function ProfilePage() {
       avatarUrl: user?.avatarUrl || '',
     },
   });
+
+  // Rehidratar el formulario cuando el usuario termina de cargar,
+  // para no sobrescribir el nombre con valores vacíos del primer render.
+  useEffect(() => {
+    if (user) {
+      const [fName, ...lNameParts] = (user.name || '').split(' ');
+      form.reset({
+        firstName: fName || '',
+        lastName: lNameParts.join(' ') || '',
+        avatarUrl: user.avatarUrl || '',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const passwordForm = useForm<PasswordChangeFormData>({
     resolver: zodResolver(PasswordChangeSchema),

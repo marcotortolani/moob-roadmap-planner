@@ -22,13 +22,25 @@ export function ViewSwitcher() {
     const savedView = localStorage.getItem('productView');
     setCurrentView(urlView || savedView || 'list');
 
-    // Listen for view changes from other sources (e.g., popstate)
+    // Listen for view changes from other sources (e.g., viewchange event)
     const handleViewChange = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (detail) setCurrentView(detail);
     };
     window.addEventListener('viewchange', handleViewChange);
-    return () => window.removeEventListener('viewchange', handleViewChange);
+
+    // Sincronizar con atrás/adelante del navegador leyendo la URL.
+    const handlePopState = () => {
+      const currentParams = new URLSearchParams(window.location.search);
+      const view = currentParams.get('view') || localStorage.getItem('productView') || 'list';
+      setCurrentView(view);
+    };
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('viewchange', handleViewChange);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, []);
 
   const handleToggle = () => {

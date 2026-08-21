@@ -25,11 +25,18 @@ export function addBusinessDays(startDate: Date, count: number, holidays: Holida
     throw new Error('Count must be non-negative. Use subtractBusinessDays for negative counts.');
   }
 
+  // Normalize the start to a real business day (moving forward) BEFORE counting.
+  // The loop increments first and evaluates after, so the start day is never
+  // counted; if the start falls on a weekend or holiday the previous code
+  // produced an off-by-one (FN-03). Normalizing here makes the first counted
+  // business day deterministic regardless of the caller's start.
+  const start = adjustDateToBusinessDay(startDate, holidays, 'forward');
+
   if (count === 0) {
-    return startDate;
+    return start;
   }
 
-  let current = new Date(startDate);
+  let current = new Date(start);
   let businessDaysAdded = 0;
 
   while (businessDaysAdded < count) {
@@ -50,11 +57,16 @@ export function subtractBusinessDays(endDate: Date, count: number, holidays: Hol
     throw new Error('Count must be non-negative. Use addBusinessDays for negative counts.');
   }
 
+  // Mirror of addBusinessDays: normalize the end to a real business day
+  // (moving backward) before counting, so a weekend/holiday end never causes
+  // an off-by-one (FN-03).
+  const end = adjustDateToBusinessDay(endDate, holidays, 'backward');
+
   if (count === 0) {
-    return endDate;
+    return end;
   }
 
-  let current = new Date(endDate);
+  let current = new Date(end);
   let businessDaysSubtracted = 0;
 
   while (businessDaysSubtracted < count) {
