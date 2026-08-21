@@ -30,6 +30,7 @@ import {
   useCreateHoliday,
   useDeleteHoliday,
 } from '@/hooks/queries'
+import { useUpdateHoliday } from '@/hooks/queries/use-holidays'
 import { Trash2, Edit, PlusCircle } from 'lucide-react'
 import { format, getYear } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -53,6 +54,7 @@ function HolidayForm({
 }) {
   const createHoliday = useCreateHoliday()
   const deleteHoliday = useDeleteHoliday()
+  const updateHoliday = useUpdateHoliday()
   const form = useForm<HolidayFormData>({
     resolver: zodResolver(HolidaySchema),
     defaultValues: {
@@ -63,18 +65,31 @@ function HolidayForm({
   })
 
   const onFormSubmit = async (data: HolidayFormData) => {
-    // If editing an existing holiday, delete it first to avoid date conflict
-    if (holiday?.id) {
-      await deleteHoliday.mutateAsync(holiday.id)
-    }
+    try {
+      if (holiday?.id && !data.endDate) {
+        // Editing a single holiday: atomic update of the same row so the
+        // original is never destroyed by a failed create (DATA-03).
+        await updateHoliday.mutateAsync({ id: holiday.id, data })
+      } else if (holiday?.id) {
+        // Editing turned into a range: create the range first (upsert skips
+        // duplicates) and only remove the original if creation succeeded.
+        await createHoliday.mutateAsync(data)
+        await deleteHoliday.mutateAsync(holiday.id)
+      } else {
+        // New holiday (or range).
+        await createHoliday.mutateAsync(data)
+      }
 
-    // Then create the new holiday (or range of holidays)
-    createHoliday.mutate(data, {
-      onSuccess: () => {
-        onSave()
-      },
-    })
+      onSave()
+    } catch {
+      // Mutations already surface the error via toast; keep the form open.
+    }
   }
+
+  const isSubmitting =
+    createHoliday.isPending ||
+    deleteHoliday.isPending ||
+    updateHoliday.isPending
 
   return (
     <Form {...form}>
@@ -124,11 +139,12 @@ function HolidayForm({
             type="button"
             variant="default"
             onClick={onCancel}
+            disabled={isSubmitting}
           >
             Cancelar
           </Button>
-          <Button type="submit">
-            Guardar
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Guardando...' : 'Guardar'}
           </Button>
         </div>
       </form>

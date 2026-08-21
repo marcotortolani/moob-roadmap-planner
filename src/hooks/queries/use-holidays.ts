@@ -92,10 +92,12 @@ async function createHoliday(
       })
     }
 
-    // Insert all holidays at once
+    // Upsert all holidays at once; skip days that already exist so a single
+    // pre-existing date doesn't fail the whole batch against the UNIQUE
+    // constraint on `date` (DB-05).
     const { data, error } = await supabase
       .from('holidays')
-      .insert(holidaysToInsert)
+      .upsert(holidaysToInsert, { onConflict: 'date', ignoreDuplicates: true })
       .select()
 
     if (error) {
@@ -103,7 +105,8 @@ async function createHoliday(
       throw new Error(error.message)
     }
 
-    // Return array of created holidays
+    // Return only the holidays that were actually inserted (upsert with
+    // ignoreDuplicates returns just the new rows).
     return (data || []).map((h) => ({
       ...h,
       date: startOfDay(parseISO(h.date)),
@@ -147,20 +150,90 @@ export function useCreateHoliday() {
       // Invalidate all holiday queries
       queryClient.invalidateQueries({ queryKey: holidayKeys.all })
 
-      // Show different message for single vs multiple holidays
-      const isMultiple = Array.isArray(data)
-      toast({
-        title: 'Éxito',
-        description: isMultiple
-          ? `${data.length} días no laborables agregados exitosamente`
-          : 'Festivo agregado exitosamente',
-      })
+      // Show different message for single vs multiple holidays.
+      // With upsert+ignoreDuplicates, data.length is the real inserted count.
+      if (Array.isArray(data)) {
+        const added = data.length
+        toast({
+          title: added > 0 ? 'Éxito' : 'Sin cambios',
+          description:
+            added > 0
+              ? `${added} ${added === 1 ? 'día no laborable agregado' : 'días no laborables agregados'} exitosamente`
+              : 'Todos los días del rango ya estaban registrados',
+        })
+      } else {
+        toast({
+          title: 'Éxito',
+          description: 'Festivo agregado exitosamente',
+        })
+      }
     },
     onError: (error: Error) => {
       console.error('Error creating holiday:', error)
       toast({
         title: 'Error',
         description: error.message || 'Error al agregar el festivo',
+        variant: 'destructive',
+      })
+    },
+  })
+}
+
+/**
+ * Update an existing holiday in place (atomic edit).
+ * Editing a single holiday updates the same row, so it never destroys the
+ * original and never collides with the UNIQUE `date` constraint (DATA-03).
+ */
+async function updateHoliday({
+  id,
+  data,
+}: {
+  id: string
+  data: HolidayFormData
+}): Promise<Holiday> {
+  const supabase = createClient()
+  const { data: updated, error } = await supabase
+    .from('holidays')
+    .update({
+      date: startOfDay(data.date).toISOString(),
+      name: data.name,
+    })
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) {
+    console.error('Error updating holiday:', error)
+    throw new Error(error.message)
+  }
+
+  return {
+    ...updated,
+    date: startOfDay(parseISO(updated.date)),
+  } as Holiday
+}
+
+/**
+ * Hook to update an existing holiday
+ */
+export function useUpdateHoliday() {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+
+  return useMutation({
+    mutationFn: updateHoliday,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: holidayKeys.all })
+      toast({
+        title: 'Éxito',
+        description: 'Festivo actualizado exitosamente',
+      })
+    },
+    onError: (error: Error) => {
+      console.error('Error updating holiday:', error)
+      toast({
+        title: 'Error',
+        description: error.message || 'Error al actualizar el festivo',
         variant: 'destructive',
       })
     },

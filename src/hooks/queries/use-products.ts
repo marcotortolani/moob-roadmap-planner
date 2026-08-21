@@ -34,6 +34,41 @@ function buildCustomUrlRows(customUrls: CustomUrl[], productId: string, preserve
 }
 
 /**
+ * DATA-01: Reemplaza los hijos de un producto (milestones + custom_urls) de
+ * forma atómica vía la RPC `replace_product_children` (delete+insert dentro de
+ * una transacción de Postgres). Antes esto se hacía con delete()+insert()
+ * separados y sin transacción: si el insert fallaba, el producto quedaba sin
+ * hijos y la mutación reportaba éxito. Cualquier error se propaga con throw
+ * para que la mutación entre en onError y el rollback optimista actúe.
+ *
+ * Requiere el script SQL: sql/fixes/replace-product-children.sql
+ */
+async function replaceProductChildren(
+  productId: string,
+  milestones: ReturnType<typeof buildMilestoneRows> | null,
+  customUrls: ReturnType<typeof buildCustomUrlRows> | null,
+): Promise<void> {
+  const supabase = createClient()
+  // NULL (no undefined) le indica a la RPC "no tocar ese conjunto de hijos".
+  // Cast: los tipos generados de Supabase aún no incluyen esta función RPC;
+  // se tipa la llamada localmente para no depender de regenerar database.types.
+  const rpc = supabase.rpc as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ error: { message: string } | null }>
+  const { error } = await rpc('replace_product_children', {
+    p_product_id: productId,
+    p_milestones: milestones ?? null,
+    p_custom_urls: customUrls ?? null,
+  })
+
+  if (error) {
+    console.error('Error replacing product children:', error)
+    throw new Error(error.message)
+  }
+}
+
+/**
  * Query Keys for Products
  */
 export const productKeys = {
@@ -252,20 +287,19 @@ async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'update
     throw new Error(error.message)
   }
 
-  // 2. Insert milestones if any
-  if (product.milestones && product.milestones.length > 0) {
-    const { error: milestonesError } = await supabase
-      .from('milestones')
-      .insert(buildMilestoneRows(product.milestones, newId, now))
-    if (milestonesError) console.error('Error creating milestones:', milestonesError)
-  }
+  // 2. DATA-01: Insertar milestones y custom URLs de forma atómica vía RPC.
+  // Si algún hijo falla al insertarse, la transacción de la RPC revierte y el
+  // error se propaga (throw) → la mutación entra en onError. No dejamos que un
+  // fallo secundario se trague con console.error.
+  const milestoneRows = (product.milestones && product.milestones.length > 0)
+    ? buildMilestoneRows(product.milestones, newId, now)
+    : []
+  const customUrlRows = (product.customUrls && product.customUrls.length > 0)
+    ? buildCustomUrlRows(product.customUrls, newId)
+    : []
 
-  // 3. Insert custom URLs if any
-  if (product.customUrls && product.customUrls.length > 0) {
-    const { error: urlsError } = await supabase
-      .from('custom_urls')
-      .insert(buildCustomUrlRows(product.customUrls, newId))
-    if (urlsError) console.error('Error creating custom URLs:', urlsError)
+  if (milestoneRows.length > 0 || customUrlRows.length > 0) {
+    await replaceProductChildren(newId, milestoneRows, customUrlRows)
   }
 
   return fetchProduct(data.id)
@@ -284,8 +318,13 @@ export function useCreateProduct() {
       // ✅ OPTIMISTIC: Cancel any outgoing refetches to prevent race conditions
       await queryClient.cancelQueries({ queryKey: productKeys.all })
 
-      // Snapshot the previous value for rollback
-      const previousProducts = queryClient.getQueryData(productKeys.all)
+      // DATA-02: snapshot de TODAS las listas reales (['products','list',...]).
+      // getQueryData(productKeys.all) devolvía siempre undefined (no hace
+      // prefix-match), así que el rollback nunca revertía. Guardamos cada
+      // [queryKey, data] para restaurar exactamente en onError.
+      const previousLists = queryClient.getQueriesData<Product[]>({
+        queryKey: productKeys.lists(),
+      })
 
       // Optimistically create temporary product with temp ID
       const tempProduct: Product = {
@@ -304,7 +343,7 @@ export function useCreateProduct() {
         }
       )
 
-      return { previousProducts }
+      return { previousLists }
     },
     onSuccess: async (newProduct) => {
       // Invalidate triggers automatic refetch to sync with server
@@ -324,9 +363,11 @@ export function useCreateProduct() {
       })
     },
     onError: (error: Error, newProduct, context) => {
-      // ❌ Rollback on error
-      if (context?.previousProducts) {
-        queryClient.setQueryData(productKeys.all, context.previousProducts)
+      // ❌ DATA-02: Rollback restaurando cada lista en su key exacta.
+      if (context?.previousLists) {
+        for (const [key, data] of context.previousLists) {
+          queryClient.setQueryData(key, data)
+        }
       }
 
       console.error('Error creating product:', error)
@@ -386,32 +427,21 @@ async function updateProduct({ id, ...updates }: Partial<Product> & { id: string
     throw new Error(error.message)
   }
 
-  // 2. Update milestones if provided
-  if (updates.milestones !== undefined) {
-    // Delete existing milestones
-    await supabase.from('milestones').delete().eq('product_id', id)
+  // 2. DATA-01: Reemplazar milestones y/o custom URLs de forma atómica vía RPC.
+  // Se pasa null para el conjunto que NO viene en el update (la RPC lo deja
+  // intacto) y el array (posiblemente vacío) para el que sí viene. El
+  // delete+insert ocurre en una única transacción de Postgres; cualquier fallo
+  // se propaga (throw) → onError + rollback. Antes, un insert fallido dejaba el
+  // producto sin hijos de forma permanente y reportaba éxito.
+  const milestoneRows = updates.milestones !== undefined
+    ? buildMilestoneRows(updates.milestones, id, now, true)
+    : null
+  const customUrlRows = updates.customUrls !== undefined
+    ? buildCustomUrlRows(updates.customUrls, id, true)
+    : null
 
-    // Insert new milestones (preserving existing IDs)
-    if (updates.milestones.length > 0) {
-      const { error: milestonesError } = await supabase
-        .from('milestones')
-        .insert(buildMilestoneRows(updates.milestones, id, now, true))
-      if (milestonesError) console.error('Error updating milestones:', milestonesError)
-    }
-  }
-
-  // 3. Update custom URLs if provided
-  if (updates.customUrls !== undefined) {
-    // Delete existing custom URLs
-    await supabase.from('custom_urls').delete().eq('product_id', id)
-
-    // Insert new custom URLs (preserving existing IDs)
-    if (updates.customUrls.length > 0) {
-      const { error: urlsError } = await supabase
-        .from('custom_urls')
-        .insert(buildCustomUrlRows(updates.customUrls, id, true))
-      if (urlsError) console.error('Error updating custom URLs:', urlsError)
-    }
+  if (milestoneRows !== null || customUrlRows !== null) {
+    await replaceProductChildren(id, milestoneRows, customUrlRows)
   }
 
   return fetchProduct(id)
@@ -430,8 +460,11 @@ export function useUpdateProduct() {
       // ✅ OPTIMISTIC: Cancel any outgoing refetches
       await queryClient.cancelQueries({ queryKey: productKeys.all })
 
-      // Snapshot the previous value for rollback AND status tracking
-      const previousProducts = queryClient.getQueryData(productKeys.all)
+      // DATA-02: snapshot de TODAS las listas reales + el detalle, con sus keys
+      // exactas, para poder revertir en onError.
+      const previousLists = queryClient.getQueriesData<Product[]>({
+        queryKey: productKeys.lists(),
+      })
       const previousProduct = queryClient.getQueryData<Product>(productKeys.detail(updatedProduct.id))
 
       // Save the previous status BEFORE optimistic update (for email detection)
@@ -473,7 +506,7 @@ export function useUpdateProduct() {
         )
       }
 
-      return { previousProducts, previousProduct, previousStatus }
+      return { previousLists, previousProduct, previousStatus }
     },
     onSuccess: async (data, variables, context) => {
       // Update specific product in cache with server response
@@ -514,9 +547,11 @@ export function useUpdateProduct() {
       })
     },
     onError: (error: Error, updatedProduct, context) => {
-      // ❌ Rollback on error
-      if (context?.previousProducts) {
-        queryClient.setQueryData(productKeys.all, context.previousProducts)
+      // ❌ DATA-02: Rollback restaurando cada lista en su key exacta + el detalle.
+      if (context?.previousLists) {
+        for (const [key, data] of context.previousLists) {
+          queryClient.setQueryData(key, data)
+        }
       }
       if (context?.previousProduct) {
         queryClient.setQueryData(
@@ -568,13 +603,13 @@ export function useDeleteProduct() {
       // ✅ OPTIMISTIC: Cancel any outgoing refetches
       await queryClient.cancelQueries({ queryKey: productKeys.all })
 
-      // Snapshot the previous value for rollback
-      const previousProducts = queryClient.getQueryData(productKeys.all)
+      // DATA-02: snapshot de TODAS las listas reales con sus keys exactas, para
+      // revertir el borrado optimista en onError.
+      const previousLists = queryClient.getQueriesData<Product[]>({ queryKey: productKeys.lists() })
 
       // Capture product name before removing from cache (for audit log)
-      const listQueries = queryClient.getQueriesData<Product[]>({ queryKey: productKeys.lists() })
       let deletedProductName: string | undefined
-      for (const [, data] of listQueries) {
+      for (const [, data] of previousLists) {
         const found = data?.find((p) => p.id === productId)
         if (found) { deletedProductName = found.name; break }
       }
@@ -591,7 +626,7 @@ export function useDeleteProduct() {
       // Also remove from detail cache
       queryClient.removeQueries({ queryKey: productKeys.detail(productId) })
 
-      return { previousProducts, deletedProductName }
+      return { previousLists, deletedProductName }
     },
     onSuccess: (_, productId, context) => {
       logAuditEventFromClient({
@@ -608,9 +643,11 @@ export function useDeleteProduct() {
       })
     },
     onError: (error: Error, productId, context) => {
-      // ❌ Rollback on error
-      if (context?.previousProducts) {
-        queryClient.setQueryData(productKeys.all, context.previousProducts)
+      // ❌ DATA-02: Rollback restaurando cada lista en su key exacta.
+      if (context?.previousLists) {
+        for (const [key, data] of context.previousLists) {
+          queryClient.setQueryData(key, data)
+        }
       }
 
       console.error('Error deleting product:', error)

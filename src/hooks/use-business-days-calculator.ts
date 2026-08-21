@@ -1,40 +1,31 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { addBusinessDays, countBusinessDays } from '@/lib/business-days'
-import { getHolidaysFromStorage } from '@/lib/actions'
-import type { Holiday, ProductFormData, Product } from '@/lib/types'
+import { useHolidays } from '@/hooks/queries/use-holidays'
+import type { ProductFormData, Product } from '@/lib/types'
 
 export function useBusinessDaysCalculator(
   form: UseFormReturn<ProductFormData>,
   product?: Product,
 ) {
-  const [holidays, setHolidays] = useState<Holiday[]>([])
+  // Real holidays come from Supabase via React Query (FN-01).
+  const { data: holidays = [] } = useHolidays()
   const [dateInputMode, setDateInputMode] = useState<'manual' | 'business-days'>(
     'business-days',
   )
   const [businessDaysCount, setBusinessDaysCount] = useState<number>(1)
 
-  // Load holidays
+  // Calculate initial business days when the product or the holidays change
   useEffect(() => {
-    const fetchHolidays = () => {
-      setHolidays(getHolidaysFromStorage())
-    }
-
-    fetchHolidays()
-    window.addEventListener('storage', fetchHolidays)
-
-    // Calculate initial business days if product exists
     if (product?.startDate && product?.endDate) {
       const count = countBusinessDays(
         new Date(product.startDate),
         new Date(product.endDate),
-        getHolidaysFromStorage(),
+        holidays,
       )
       setBusinessDaysCount(count)
     }
-
-    return () => window.removeEventListener('storage', fetchHolidays)
-  }, [product])
+  }, [product, holidays])
 
   // Toggle input mode
   const toggleDateInputMode = useCallback(() => {

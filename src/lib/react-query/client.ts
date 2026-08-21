@@ -42,8 +42,12 @@ function makeQueryClient() {
         retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
       },
       mutations: {
-        // Retry mutations once on failure
-        retry: 1,
+        // DATA-07: NO reintentar mutaciones. Las mutaciones de producto no son
+        // idempotentes: createProduct genera un UUID nuevo por ejecución, así
+        // que un fallo de red DESPUÉS de que el insert llegó al servidor haría
+        // que el retry crease un producto duplicado. Mejor fallar y que el
+        // usuario reintente manualmente (el rollback optimista deja la UI limpia).
+        retry: 0,
       },
     },
   })

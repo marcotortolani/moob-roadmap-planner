@@ -223,6 +223,7 @@ export function InvitationForm({ onSuccess }: InvitationFormProps) {
                       {inviteLink}
                     </code>
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
                       onClick={copyToClipboard}

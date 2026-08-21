@@ -7,12 +7,19 @@
 export class AppError extends Error {
   constructor(
     message: string,
-    public code: string,
+    // `code` es opcional: algunos llamadores (p. ej. storage.ts) construyen
+    // AppError solo con el mensaje. Se conserva un valor por defecto para
+    // no dejarlo `undefined` en los consumidores que leen `error.code`.
+    public code: string = 'APP_ERROR',
     public statusCode: number = 500
   ) {
     super(message)
     this.name = this.constructor.name
-    Error.captureStackTrace(this, this.constructor)
+    // CODE-02: `Error.captureStackTrace` es API de V8; se protege con guarda
+    // para no romper la construcción en Safari/Firefox antiguos.
+    if (typeof Error.captureStackTrace === 'function') {
+      Error.captureStackTrace(this, this.constructor)
+    }
   }
 }
 
