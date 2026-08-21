@@ -6,6 +6,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.9.1] - 2026-08-21
+
+### Fixed
+
+- **Deadlock de auth tras horas de inactividad — causa raíz resuelta (`src/context/auth-context.tsx`)** — Auditoría completa (`AUTH-AUDIT-REPORT.md`) identificó que el callback de `onAuthStateChange` hacía `await` de queries a Supabase (`fetchUserData`) **dentro del propio callback**, mientras el SDK retiene su lock interno (`navigator.locks`) para leer el token. Cuando el access token expiraba tras horas de pestaña inactiva y el SDK disparaba `TOKEN_REFRESHED` o `INITIAL_SESSION`, el callback quedaba colgado y todas las queries de React Query se bloqueaban indefinidamente. Este era el motivo de la recurrencia del bug pese a seis intentos de fix previos (v0.8.1 → v0.9.0): los parches anteriores atacaban los síntomas, no la causa. El callback ahora es síncrono y solo despacha vía `setTimeout(0)`; toda la lógica async vive en `handleAuthEvent`, fuera del lock, con un contador de secuencia para descartar eventos viejos.
+- **`signOut()` fantasma ante error transitorio de RLS (`src/context/auth-context.tsx`)** — `fetchUserData` cerraba la sesión ante `PGRST116` (0 filas en `public.users`) tras agotar reintentos, sin distinguir "usuario eliminado" de "RLS filtró la fila por token expirado en pleno refresh". Ahora degrada al perfil derivado del JWT y nunca destruye una sesión válida desde ese camino.
+- **Safety timeout dejaba la app en estado muerto e irrecuperable (`src/context/auth-context.tsx`)** — El timeout de 8s forzaba `loading=false` sin resolver `user`, dejando `user=null` con cookies de sesión válidas: queries deshabilitadas, sin skeleton, sin redirect. Ahora intenta una recuperación directa (`getSession()`) antes de rendirse — invariante: nunca `loading=false && user=null` con sesión válida.
+- **`TOKEN_REFRESHED` re-consultaba la DB e invalidaba todo React Query (`src/context/auth-context.tsx`)** — Un refresh de token no cambia perfil ni datos; el branch ahora es no-op.
+- **Query duplicada de `fetchUserData` en cada login (`src/context/auth-context.tsx`)** — `login()` y el evento `SIGNED_IN` consultaban `public.users` por separado. Deduplicado por `auth_user_id`; `login()` ahora confía en el evento `SIGNED_IN` (incluido el chequeo de rol `BLOCKED`).
+- **Middleware redirigía `/api/*` a `/login` (HTML) en vez de `401` (`src/middleware.ts`)** — Con sesión expirada, los `fetch()` del cliente a rutas de API recibían HTML y fallaban con `Unexpected token '<'` al parsear JSON. Ahora responde `401` JSON en `/api/*` sin sesión.
+- **`Vary: *` pisaba el header `Vary` de Next.js (`src/middleware.ts`)** — Podía eliminar la distinción entre payloads RSC y HTML bajo ciertas capas de caching. Removido (el `no-store` ya cumple el objetivo anti-caché).
+- **`useOperators` sin gate de auth (`src/hooks/queries/use-operators.ts`)** — A diferencia de `useProducts`/`useHolidays`, podía dispararse antes de que la sesión estuviera restaurada, cacheando una lista vacía por RLS. Agregado `enabled: !authLoading && !!user` y `user?.id` en la query key.
+- **`resetPassword` sin fallback si falta `NEXT_PUBLIC_APP_URL` (`src/context/auth-context.tsx`)** — Agregado fallback a `window.location.origin`.
+
+### Verified
+
+- **Signing keys de Supabase (H-07)** — Confirmado vía API de gestión que la key activa es **ES256/P-256** (asimétrica); la HS256 legacy quedó `previously_used`. `getClaims()` en el middleware valida el JWT localmente, sin llamada de red por request.
+- **`NEXT_PUBLIC_APP_URL` en Vercel (H-11)** — Correcto y consistente en Development/Preview/Production, coincide con el alias de producción.
+
+### Changed
+
+- **`AUTH-GUIDE.md` movido a `docs/architecture/AUTH-GUIDE-external-reference.md`** — Pertenecía a otro proyecto (Workmap360, Zustand, rutas distintas); quedaba en la raíz como riesgo de que se usara como guía de este repo. Reemplazado como referencia del flujo real por `docs/architecture/auth-flow.md`.
+
+---
+
 ## [0.9.0] - 2026-03-17
 
 ### Changed

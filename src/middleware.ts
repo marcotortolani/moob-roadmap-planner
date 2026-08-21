@@ -23,7 +23,9 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // getClaims() reads the JWT locally — zero network calls, unlike getUser()
+  // getClaims() validates the JWT locally — zero network calls. Verified 2026-08-21
+  // (AUTH-AUDIT-REPORT.md, H-07): this project's active signing key is ES256/P-256
+  // (asymmetric, JWKS-based); the legacy HS256 secret is marked "previously_used".
   const { data, error } = await supabase.auth.getClaims()
   const session = !error && data?.claims
 
@@ -42,6 +44,9 @@ export async function middleware(request: NextRequest) {
   // If no session and trying to access protected route, redirect to login
   // But allow public API routes through
   if (!session && !isPublicRoute && !isPublicApiRoute) {
+    if (request.nextUrl.pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -67,10 +72,8 @@ export async function middleware(request: NextRequest) {
   supabaseResponse.headers.set('CDN-Cache-Control', 'no-store')
   // Standard proxy header: Tell upstream proxies/CDNs not to cache
   supabaseResponse.headers.set('Surrogate-Control', 'no-store')
-  // Vary on everything to prevent any proxy from serving cached responses
-  // to different users (different cookies = different auth state)
-  supabaseResponse.headers.set('Vary', '*')
-
+  // HTTP/1.0 backward compat — some proxies/CDN edges ignore Cache-Control
+  supabaseResponse.headers.set('Pragma', 'no-cache')
   // Content Security Policy
   // unsafe-eval: required by Next.js dev (webpack), kept for compatibility
   // unsafe-inline: required by Tailwind CSS inline styles and Next.js hydration

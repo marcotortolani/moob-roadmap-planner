@@ -39,7 +39,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const isUpdatingPassword = useRef(false)
+  const loadingRef = useRef(true)
+  const eventSeqRef = useRef(0)
+  const loadedAuthUserIdRef = useRef<string | null>(null)
   const router = useRouter()
+
+  const setLoadingState = (value: boolean) => {
+    loadingRef.current = value
+    setLoading(value)
+  }
 
   // Transform Supabase user to app User
   const transformUser = (supabaseUser: SupabaseUser, dbUser?: DbUser): User => {
@@ -89,8 +97,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (error.code === 'PGRST116' || error.message?.includes('0 rows')) {
-        await supabase.auth.signOut()
-        throw new Error('Usuario eliminado del sistema o no se pudo crear correctamente. Por favor contacta al administrador.')
+        // 0 filas puede ser RLS con token expirado/en refresh, no solo "usuario borrado".
+        // NUNCA destruir la sesión desde acá: degradar al perfil del JWT y seguir.
+        console.warn('[auth] users row not found after retries; using JWT fallback profile')
+        return transformUser(supabaseUser)
       }
 
       return transformUser(supabaseUser)
@@ -101,65 +111,116 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize auth state
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
+    // Processes auth events OUTSIDE the onAuthStateChange callback (see below).
+    // ⚠️ REGLA CRÍTICA: el SDK de Supabase ejecuta el callback de onAuthStateChange
+    // reteniendo su lock interno (navigator.locks). Cualquier `await supabase.*` (p.ej.
+    // fetchUserData) DENTRO del callback deadlockea el cliente entero cuando el token
+    // se refresca o se inicializa tras horas de inactividad. Por eso el callback solo
+    // despacha vía setTimeout(0) y toda la lógica async vive acá, fuera del lock.
+    // https://supabase.com/docs/reference/javascript/auth-onauthstatechange
+    const handleAuthEvent = async (event: AuthChangeEvent, session: Session | null) => {
+      const seq = ++eventSeqRef.current
+      const isStale = () => seq !== eventSeqRef.current
+
       if (event === 'INITIAL_SESSION') {
-        if (session?.user) {
-          try {
+        try {
+          if (session?.user) {
             const userData = await fetchUserData(session.user)
+            if (isStale()) return
             if (userData.role === 'BLOCKED') {
               await supabase.auth.signOut()
               setUser(null)
               router.push('/login?error=blocked')
             } else {
+              loadedAuthUserIdRef.current = session.user.id
               setUser(userData)
             }
-          } catch {
+          } else {
             setUser(null)
           }
-        } else {
-          setUser(null)
+        } catch {
+          // Nunca dejar loading=false && user=null con sesión válida: fallback al JWT.
+          if (!isStale()) setUser(session?.user ? transformUser(session.user) : null)
+        } finally {
+          if (!isStale()) setLoadingState(false)
         }
-        setLoading(false)
         return
       }
 
       if (event === 'SIGNED_IN' && session?.user) {
+        // Dedupe: si ya tenemos cargado este mismo usuario, no volver a consultar la DB
+        // (evita queries redundantes en re-emisiones de SIGNED_IN por cambios de foco).
+        if (loadedAuthUserIdRef.current === session.user.id) return
         try {
           const userData = await fetchUserData(session.user)
+          if (isStale()) return
+          if (userData.role === 'BLOCKED') {
+            await supabase.auth.signOut()
+            setUser(null)
+            router.push('/login?error=blocked')
+            return
+          }
+          loadedAuthUserIdRef.current = session.user.id
           setUser(userData)
         } catch {
-          setUser(null)
+          if (!isStale()) setUser(transformUser(session.user))
         }
       } else if (event === 'SIGNED_OUT') {
+        loadedAuthUserIdRef.current = null
         getQueryClient().clear()
         setUser(null)
         router.push('/login')
       } else if (event === 'TOKEN_REFRESHED') {
-        if (session?.user) {
-          try {
-            const userData = await fetchUserData(session.user)
-            setUser(userData)
-            getQueryClient().invalidateQueries()
-          } catch {
-            // Token refreshed but DB query failed — keep current user
-          }
-        }
+        // No-op a propósito (H-04): un refresh de token no cambia perfil ni datos.
+        // Las próximas queries usan el token nuevo automáticamente; no hace falta
+        // re-consultar public.users ni invalidar React Query.
       }
+    }
+
+    // Safety timeout: si auth no resuelve en 8s, intentar recuperación directa
+    // en vez de simplemente rendirse. Invariante: nunca loading=false && user=null
+    // con cookies de sesión válidas — o hay usuario (aunque sea el fallback del JWT),
+    // o hay redirect a /login.
+    const safetyTimeout = setTimeout(async () => {
+      if (!loadingRef.current) return
+      console.warn('[auth] auth init timed out; attempting direct session recovery')
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (session?.user) {
+          setUser(transformUser(session.user))
+          void handleAuthEvent('SIGNED_IN', session)
+        } else {
+          router.replace('/login')
+        }
+      } catch {
+        router.replace('/login')
+      } finally {
+        setLoadingState(false)
+      }
+    }, 8000)
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+      // ⚠️ Nada de `await` ni llamadas a supabase.* acá dentro — ver comentario arriba.
+      setTimeout(() => {
+        void handleAuthEvent(event, session)
+      }, 0)
     })
 
     // Cross-tab sync: if another tab logs out, detect via storage event
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === AUTH_SYNC_KEY && e.newValue === 'logout') {
+        loadedAuthUserIdRef.current = null
         setUser(null)
-        setLoading(false)
+        setLoadingState(false)
         router.push('/login')
       }
     }
     window.addEventListener('storage', handleStorageChange)
 
     return () => {
+      clearTimeout(safetyTimeout)
       subscription.unsubscribe()
       window.removeEventListener('storage', handleStorageChange)
     }
@@ -175,22 +236,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) throw error
 
+      // No consultamos public.users acá: el evento SIGNED_IN emitido por
+      // signInWithPassword ya dispara handleAuthEvent (setUser + chequeo BLOCKED),
+      // evitando la query duplicada (H-05). La página de login hace un full reload
+      // tras un login exitoso, que además re-dispara INITIAL_SESSION.
       if (data.user) {
-        try {
-          const userData = await fetchUserData(data.user)
-
-          if (userData.role === 'BLOCKED') {
-            await supabase.auth.signOut()
-            throw new Error('Tu cuenta ha sido bloqueada. Contacta al administrador.')
-          }
-
-          setUser(userData)
-
-          const queryClient = getQueryClient()
-          queryClient.invalidateQueries()
-        } catch (error) {
-          throw error
-        }
+        const queryClient = getQueryClient()
+        queryClient.invalidateQueries()
       }
 
       return { error: null }
@@ -317,8 +369,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Reset password
   const resetPassword = async (email: string) => {
     try {
+      const appUrl =
+        process.env.NEXT_PUBLIC_APP_URL ||
+        (typeof window !== 'undefined' ? window.location.origin : '')
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/reset-password`,
+        redirectTo: `${appUrl}/reset-password`,
       })
 
       if (error) throw error

@@ -9,14 +9,17 @@ export const operatorKeys = {
 }
 
 export function useOperators() {
+  const { loading: authLoading, user } = useAuth()
+
   return useQuery({
-    queryKey: operatorKeys.lists(),
+    queryKey: [...operatorKeys.lists(), user?.id],
     queryFn: async () => {
       const repo = repositoryFactory.getOperatorRepository()
       const result = await repo.getAll()
       if (!result.success) throw new Error(result.error.message)
       return result.data
     },
+    enabled: !authLoading && !!user,
   })
 }
 
