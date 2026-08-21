@@ -557,12 +557,6 @@ export function ProductDetailModal({
                     />
                     <InfoItem
                       icon={LinkIcon}
-                      label="URL Content Test (WP)"
-                      value={product.wpContentTestUrl}
-                      isLink
-                    />
-                    <InfoItem
-                      icon={LinkIcon}
                       label="URL Chatbot"
                       value={product.chatbotUrl}
                       isLink

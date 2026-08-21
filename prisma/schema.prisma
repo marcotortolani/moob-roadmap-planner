@@ -67,6 +67,8 @@ model User {
   productHistory      ProductHistory[] @relation("ProductHistoryUser")
   operatorsCreated    Operator[]       @relation("OperatorCreator")
   productNamesCreated ProductName[]    @relation("ProductNameCreator")
+  stagesCompleted     ProductStage[]   @relation("ProductStageCompleter")
+  stagesResponsible   ProductStage[]   @relation("ProductStageResponsible")
 
   @@index([email])
   @@index([role])
@@ -120,6 +122,12 @@ model Product {
   milestones Milestone[]
   customUrls CustomUrl[]
   history    ProductHistory[]
+  stages     ProductStage[]
+
+  // Tipo de producto (define plantilla de etapas y campos de URL aplicables).
+  // Opcional: los productos legacy se backfillean a "Portal de contenido".
+  productType   ProductType? @relation(fields: [productTypeId], references: [id], onDelete: SetNull)
+  productTypeId String?      @map("product_type_id")
 
   createdBy   User   @relation("ProductCreator", fields: [createdById], references: [id])
   createdById String @map("created_by_id")
@@ -138,7 +146,74 @@ model Product {
   @@index([endDate])
   @@index([createdById])
   @@index([createdAt])
+  @@index([productTypeId])
   @@map("products")
+}
+
+/// Tipo de producto: define qué campos de URL aplican y la plantilla de etapas.
+model ProductType {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  /// Los tipos de sistema ("Portal de contenido", "Genérico / a medida") no se borran.
+  isSystem Boolean @default(false) @map("is_system")
+
+  /// Array JSON con los nombres (camelCase) de los campos de URL del formulario.
+  urlFields Json @default("[]") @map("url_fields")
+
+  // Relations
+  products       Product[]
+  stageTemplates StageTemplate[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("product_types")
+}
+
+/// Etapa por defecto de un tipo: se copia a ProductStage al crear el producto.
+model StageTemplate {
+  id        String @id @default(cuid())
+  name      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  productType   ProductType @relation(fields: [productTypeId], references: [id], onDelete: Cascade)
+  productTypeId String      @map("product_type_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([productTypeId])
+  @@map("stage_templates")
+}
+
+/// Checklist operativo de un producto (sin fechas; convive con Milestone).
+model ProductStage {
+  id        String  @id @default(cuid())
+  name      String
+  sortOrder Int     @default(0) @map("sort_order")
+  completed Boolean @default(false)
+
+  completedAt   DateTime? @map("completed_at")
+  completedBy   User?     @relation("ProductStageCompleter", fields: [completedById], references: [id], onDelete: SetNull)
+  completedById String?   @map("completed_by_id")
+
+  responsible   User?   @relation("ProductStageResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  responsibleId String? @map("responsible_id")
+
+  /// Responsable como texto libre, para externos que no son usuarios de la app.
+  responsibleName String? @map("responsible_name")
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String  @map("product_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([productId])
+  @@index([completed])
+  @@map("product_stages")
 }
 
 model ProductHistory {

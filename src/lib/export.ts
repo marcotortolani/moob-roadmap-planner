@@ -74,9 +74,6 @@ function prepareProductData(
       if (product.wpContentProdUrl) {
         row['WP Content Prod'] = product.wpContentProdUrl
       }
-      if (product.wpContentTestUrl) {
-        row['WP Content Test'] = product.wpContentTestUrl
-      }
       if (product.chatbotUrl) {
         row['URL Chatbot'] = product.chatbotUrl
       }

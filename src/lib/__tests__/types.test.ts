@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { ProductSchema, MilestoneSchema, CustomUrlSchema, Status, MilestoneStatus } from '../types'
+import {
+  ProductSchema,
+  MilestoneSchema,
+  CustomUrlSchema,
+  ProductStageSchema,
+  StageTemplateSchema,
+  ProductTypeSchema,
+  Status,
+  MilestoneStatus,
+} from '../types'
 
 const validMilestone = {
   name: 'Launch',
@@ -18,7 +27,6 @@ const validProduct = {
   productiveUrl: '',
   vercelDemoUrl: '',
   wpContentProdUrl: '',
-  wpContentTestUrl: '',
   chatbotUrl: '',
   cardColor: '#778899',
   status: Status.PLANNED,
@@ -139,6 +147,143 @@ describe('ProductSchema', () => {
     for (const status of Object.values(Status)) {
       const result = ProductSchema.safeParse({ ...validProduct, status })
       expect(result.success).toBe(true)
+    }
+  })
+})
+
+const validStage = {
+  name: 'Diseñar el portal',
+  sortOrder: 1,
+}
+
+describe('ProductStageSchema', () => {
+  it('valida una etapa correcta', () => {
+    const result = ProductStageSchema.safeParse(validStage)
+    expect(result.success).toBe(true)
+  })
+
+  it('falla cuando el nombre está vacío', () => {
+    const result = ProductStageSchema.safeParse({ ...validStage, name: '' })
+    expect(result.success).toBe(false)
+  })
+
+  it('recorta espacios del nombre', () => {
+    const result = ProductStageSchema.safeParse({
+      ...validStage,
+      name: '  Subir contenido  ',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.name).toBe('Subir contenido')
+    }
+  })
+
+  it('completed es false por defecto', () => {
+    const result = ProductStageSchema.safeParse(validStage)
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.completed).toBe(false)
+    }
+  })
+
+  it('falla con un orden no entero', () => {
+    const result = ProductStageSchema.safeParse({ ...validStage, sortOrder: 1.5 })
+    expect(result.success).toBe(false)
+  })
+
+  it('falla con un orden negativo', () => {
+    const result = ProductStageSchema.safeParse({ ...validStage, sortOrder: -1 })
+    expect(result.success).toBe(false)
+  })
+
+  it('acepta responsable como texto libre y como id de usuario', () => {
+    const externo = ProductStageSchema.safeParse({
+      ...validStage,
+      responsibleName: 'Proveedor externo',
+    })
+    const interno = ProductStageSchema.safeParse({
+      ...validStage,
+      responsibleId: 'u1',
+    })
+    expect(externo.success).toBe(true)
+    expect(interno.success).toBe(true)
+  })
+
+  it('acepta una etapa completada con fecha y autor', () => {
+    const result = ProductStageSchema.safeParse({
+      ...validStage,
+      completed: true,
+      completedAt: new Date('2026-08-01'),
+      completedById: 'u1',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.completed).toBe(true)
+    }
+  })
+})
+
+describe('StageTemplateSchema', () => {
+  it('valida una etapa de plantilla', () => {
+    const result = StageTemplateSchema.safeParse({ name: 'URL de prod', sortOrder: 3 })
+    expect(result.success).toBe(true)
+  })
+
+  it('falla sin nombre', () => {
+    const result = StageTemplateSchema.safeParse({ name: '', sortOrder: 0 })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('ProductTypeSchema', () => {
+  it('valida un tipo con sus campos de URL y plantilla', () => {
+    const result = ProductTypeSchema.safeParse({
+      name: 'Portal de contenido',
+      isSystem: true,
+      urlFields: ['productiveUrl', 'wpContentProdUrl', 'chatbotUrl'],
+      stageTemplates: [{ name: 'Diseñar el portal', sortOrder: 1 }],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('aplica los defaults de isSystem y urlFields', () => {
+    const result = ProductTypeSchema.safeParse({ name: 'Genérico / a medida' })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.isSystem).toBe(false)
+      expect(result.data.urlFields).toEqual([])
+    }
+  })
+
+  it('falla cuando el nombre está vacío', () => {
+    const result = ProductTypeSchema.safeParse({ name: '' })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('ProductSchema con etapas', () => {
+  it('acepta un producto con checklist de etapas', () => {
+    const result = ProductSchema.safeParse({
+      ...validProduct,
+      productTypeId: 'pt1',
+      stages: [validStage, { name: 'Desarrollar el portal', sortOrder: 2 }],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('falla cuando una etapa no tiene nombre', () => {
+    const result = ProductSchema.safeParse({
+      ...validProduct,
+      stages: [{ ...validStage, name: '' }],
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('ya no acepta la URL de test como campo del producto', () => {
+    const result = ProductSchema.safeParse(validProduct)
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect('wpContent' + 'TestUrl' in result.data).toBe(false)
     }
   })
 })

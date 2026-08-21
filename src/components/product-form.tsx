@@ -76,7 +76,6 @@ export default function ProductForm({ product }: { product?: Product }) {
       productiveUrl: product?.productiveUrl ?? '',
       vercelDemoUrl: product?.vercelDemoUrl ?? '',
       wpContentProdUrl: product?.wpContentProdUrl ?? '',
-      wpContentTestUrl: product?.wpContentTestUrl ?? '',
       chatbotUrl: product?.chatbotUrl ?? '',
       comments: product?.comments || '',
       cardColor: product?.cardColor || DEFAULT_COLORS[0],
@@ -129,8 +128,13 @@ export default function ProductForm({ product }: { product?: Product }) {
       return
     }
 
+    // El checklist de etapas se persiste aparte (Fase 2); acá solo viajan los
+    // datos del producto.
+    const { stages: _stages, ...productFields } = data
+
     const productData = {
-      ...data,
+      ...productFields,
+      stages: [],
       createdById: user.id,
       updatedById: user.id,
     }

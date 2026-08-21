@@ -112,7 +112,6 @@ async function fetchProducts(filters?: ProductFilters): Promise<Product[]> {
       productive_url,
       vercel_demo_url,
       wp_content_prod_url,
-      wp_content_test_url,
       chatbot_url,
       comments,
       created_at,
@@ -269,7 +268,6 @@ async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'update
       productive_url: product.productiveUrl || null,
       vercel_demo_url: product.vercelDemoUrl || null,
       wp_content_prod_url: product.wpContentProdUrl || null,
-      wp_content_test_url: product.wpContentTestUrl || null,
       chatbot_url: product.chatbotUrl || null,
       comments: product.comments,
       card_color: cardColor,
@@ -401,7 +399,6 @@ async function updateProduct({ id, ...updates }: Partial<Product> & { id: string
   if (updates.productiveUrl !== undefined) updateData.productive_url = updates.productiveUrl || null
   if (updates.vercelDemoUrl !== undefined) updateData.vercel_demo_url = updates.vercelDemoUrl || null
   if (updates.wpContentProdUrl !== undefined) updateData.wp_content_prod_url = updates.wpContentProdUrl || null
-  if (updates.wpContentTestUrl !== undefined) updateData.wp_content_test_url = updates.wpContentTestUrl || null
   if (updates.chatbotUrl !== undefined) updateData.chatbot_url = updates.chatbotUrl || null
   if (updates.comments !== undefined) updateData.comments = updates.comments
   if (updates.cardColor !== undefined) updateData.card_color = updates.cardColor

@@ -37,7 +37,6 @@ const FIELD_LABELS: Record<string, string> = {
   productive_url: 'URL Productiva',
   vercel_demo_url: 'URL Demo Vercel',
   wp_content_prod_url: 'URL WP Content Prod',
-  wp_content_test_url: 'URL WP Content Test',
   chatbot_url: 'URL Chatbot',
   comments: 'Comentarios',
   card_color: 'Color de tarjeta',

@@ -127,7 +127,9 @@ export class LocalStorageProductRepository implements IProductRepository {
       const newProductId = crypto.randomUUID()
       const now = new Date()
 
-      const { milestones, customUrls, ...productData } = validatedFields.data
+      // `stages` (checklist) no se persiste en el repo legacy de localStorage.
+      const { milestones, customUrls, stages: _stages, ...productData } =
+        validatedFields.data
 
       const newMilestones: Milestone[] =
         milestones?.map((m) => ({
@@ -152,11 +154,11 @@ export class LocalStorageProductRepository implements IProductRepository {
         productiveUrl: productData.productiveUrl || null,
         vercelDemoUrl: productData.vercelDemoUrl || null,
         wpContentProdUrl: productData.wpContentProdUrl || null,
-        wpContentTestUrl: productData.wpContentTestUrl || null,
         chatbotUrl: productData.chatbotUrl || null,
         comments: productData.comments || null,
         milestones: newMilestones,
         customUrls: newCustomUrls,
+        stages: [],
         createdBy: (item as any).createdBy,
         createdAt: now,
         updatedBy: null,

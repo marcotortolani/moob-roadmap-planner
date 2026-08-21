@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { mapDbProduct, mapDbMilestone, mapDbUserRef, type DbProduct } from '../data-mappers'
+import {
+  mapDbProduct,
+  mapDbMilestone,
+  mapDbUserRef,
+  mapDbProductStage,
+  mapDbStageTemplate,
+  mapDbProductType,
+  type DbProduct,
+  type DbProductStage,
+  type DbProductType,
+} from '../data-mappers'
 
 const dbMilestone = {
   id: 'm1',
@@ -31,7 +41,6 @@ const dbProduct: DbProduct = {
   productive_url: 'https://example.com',
   vercel_demo_url: null,
   wp_content_prod_url: null,
-  wp_content_test_url: null,
   chatbot_url: null,
   comments: 'Test comment',
   created_at: '2026-01-01T10:00:00.000Z',
@@ -143,5 +152,162 @@ describe('mapDbProduct', () => {
   it('uses fallback color when card_color is null', () => {
     const result = mapDbProduct({ ...dbProduct, card_color: null })
     expect(result.cardColor).toMatch(/^#[0-9A-Fa-f]{6}$/)
+  })
+})
+
+const dbStage: DbProductStage = {
+  id: 's1',
+  name: 'Diseñar el portal',
+  sort_order: 1,
+  completed: false,
+  completed_at: null,
+  completed_by_id: null,
+  responsible_id: null,
+  responsible_name: null,
+  product_id: 'p1',
+}
+
+const dbProductType: DbProductType = {
+  id: 'pt1',
+  name: 'Portal de contenido',
+  description: 'Portal con WordPress y chatbot',
+  is_system: true,
+  url_fields: ['productiveUrl', 'wpContentProdUrl', 'chatbotUrl'],
+  created_at: '2026-08-01T10:00:00.000Z',
+  updated_at: '2026-08-01T10:00:00.000Z',
+  stageTemplates: [
+    { id: 't2', name: 'Desarrollar el portal', sort_order: 2, product_type_id: 'pt1' },
+    { id: 't1', name: 'Diseñar el portal', sort_order: 1, product_type_id: 'pt1' },
+  ],
+}
+
+describe('mapDbProductStage', () => {
+  it('convierte snake_case a camelCase', () => {
+    const result = mapDbProductStage(dbStage)
+    expect(result.id).toBe('s1')
+    expect(result.name).toBe('Diseñar el portal')
+    expect(result.sortOrder).toBe(1)
+    expect(result.productId).toBe('p1')
+  })
+
+  it('deja completed en false y completedAt en null', () => {
+    const result = mapDbProductStage(dbStage)
+    expect(result.completed).toBe(false)
+    expect(result.completedAt).toBeNull()
+    expect(result.completedById).toBeNull()
+  })
+
+  it('convierte completed_at a Date cuando la etapa está completa', () => {
+    const result = mapDbProductStage({
+      ...dbStage,
+      completed: true,
+      completed_at: '2026-08-10T09:00:00.000Z',
+      completed_by_id: 'u1',
+    })
+    expect(result.completed).toBe(true)
+    expect(result.completedAt).toBeInstanceOf(Date)
+    expect(result.completedById).toBe('u1')
+  })
+
+  it('mapea el responsable como texto libre', () => {
+    const result = mapDbProductStage({ ...dbStage, responsible_name: 'Proveedor X' })
+    expect(result.responsibleName).toBe('Proveedor X')
+  })
+})
+
+describe('mapDbStageTemplate', () => {
+  it('mapea nombre, orden y tipo', () => {
+    const result = mapDbStageTemplate({
+      id: 't1',
+      name: 'URL de prod',
+      sort_order: 3,
+      product_type_id: 'pt1',
+    })
+    expect(result).toEqual({
+      id: 't1',
+      name: 'URL de prod',
+      sortOrder: 3,
+      productTypeId: 'pt1',
+    })
+  })
+})
+
+describe('mapDbProductType', () => {
+  it('mapea los campos escalares', () => {
+    const result = mapDbProductType(dbProductType)
+    expect(result.id).toBe('pt1')
+    expect(result.name).toBe('Portal de contenido')
+    expect(result.isSystem).toBe(true)
+    expect(result.createdAt).toBeInstanceOf(Date)
+  })
+
+  it('mapea url_fields como array de strings', () => {
+    const result = mapDbProductType(dbProductType)
+    expect(result.urlFields).toEqual([
+      'productiveUrl',
+      'wpContentProdUrl',
+      'chatbotUrl',
+    ])
+  })
+
+  it('degrada url_fields inválido a array vacío', () => {
+    const result = mapDbProductType({ ...dbProductType, url_fields: null })
+    expect(result.urlFields).toEqual([])
+  })
+
+  it('descarta entradas no string de url_fields', () => {
+    const result = mapDbProductType({ ...dbProductType, url_fields: ['productiveUrl', 42] })
+    expect(result.urlFields).toEqual(['productiveUrl'])
+  })
+
+  it('ordena las plantillas por sortOrder', () => {
+    const result = mapDbProductType(dbProductType)
+    expect(result.stageTemplates.map((t) => t.name)).toEqual([
+      'Diseñar el portal',
+      'Desarrollar el portal',
+    ])
+  })
+
+  it('devuelve plantilla vacía cuando no vienen etapas', () => {
+    const result = mapDbProductType({ ...dbProductType, stageTemplates: undefined })
+    expect(result.stageTemplates).toEqual([])
+  })
+})
+
+describe('mapDbProduct con tipos y etapas', () => {
+  it('devuelve stages vacío cuando no vienen etapas', () => {
+    const result = mapDbProduct(dbProduct)
+    expect(result.stages).toEqual([])
+    expect(result.productTypeId).toBeNull()
+    expect(result.productType).toBeNull()
+  })
+
+  it('mapea y ordena las etapas por sortOrder', () => {
+    const result = mapDbProduct({
+      ...dbProduct,
+      stages: [
+        { ...dbStage, id: 's2', name: 'Subir contenido', sort_order: 9 },
+        dbStage,
+      ],
+    })
+    expect(result.stages.map((s) => s.name)).toEqual([
+      'Diseñar el portal',
+      'Subir contenido',
+    ])
+  })
+
+  it('mapea el tipo de producto embebido', () => {
+    const result = mapDbProduct({
+      ...dbProduct,
+      product_type_id: 'pt1',
+      productType: dbProductType,
+    })
+    expect(result.productTypeId).toBe('pt1')
+    expect(result.productType?.name).toBe('Portal de contenido')
+  })
+
+  it('ya no expone la URL de test de WordPress', () => {
+    const result = mapDbProduct(dbProduct)
+    expect('wpContent' + 'TestUrl' in result).toBe(false)
   })
 })

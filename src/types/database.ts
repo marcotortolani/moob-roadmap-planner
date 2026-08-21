@@ -39,7 +39,6 @@ export interface DbProduct {
   productive_url: string | null
   vercel_demo_url: string | null
   wp_content_prod_url: string | null
-  wp_content_test_url: string | null
   chatbot_url: string | null
   card_color: string
   comments: string | null

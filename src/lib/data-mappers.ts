@@ -7,7 +7,12 @@
  */
 
 import { parseISO, startOfDay } from 'date-fns'
-import type { Product } from './types'
+import type {
+  Product,
+  ProductStage,
+  ProductType,
+  StageTemplate,
+} from './types'
 
 interface DbMilestone {
   id: string
@@ -23,6 +28,36 @@ interface DbCustomUrl {
   label: string
   url: string
   product_id: string
+}
+
+export interface DbProductStage {
+  id: string
+  name: string
+  sort_order: number
+  completed: boolean
+  completed_at: string | null
+  completed_by_id: string | null
+  responsible_id: string | null
+  responsible_name: string | null
+  product_id: string
+}
+
+export interface DbStageTemplate {
+  id: string
+  name: string
+  sort_order: number
+  product_type_id: string
+}
+
+export interface DbProductType {
+  id: string
+  name: string
+  description: string | null
+  is_system: boolean
+  url_fields: unknown
+  created_at: string
+  updated_at: string
+  stageTemplates?: DbStageTemplate[]
 }
 
 interface DbUserRef {
@@ -46,15 +81,17 @@ export interface DbProduct {
   productive_url: string | null
   vercel_demo_url: string | null
   wp_content_prod_url: string | null
-  wp_content_test_url: string | null
   chatbot_url: string | null
   comments: string | null
+  product_type_id?: string | null
   created_at: string
   updated_at: string
   created_by_id: string | null
   updated_by_id: string | null
   milestones?: DbMilestone[]
   customUrls?: DbCustomUrl[]
+  stages?: DbProductStage[]
+  productType?: DbProductType | null
   createdBy?: DbUserRef | null
   updatedBy?: DbUserRef | null
 }
@@ -76,6 +113,55 @@ export function mapDbMilestone(m: DbMilestone) {
     endDate: startOfDay(parseISO(m.end_date)),
     status: m.status,
     productId: m.product_id,
+  }
+}
+
+/** Etapa del checklist: snake_case de la DB → camelCase de la app. */
+export function mapDbProductStage(s: DbProductStage): ProductStage {
+  return {
+    id: s.id,
+    name: s.name,
+    sortOrder: s.sort_order,
+    completed: s.completed,
+    completedAt: s.completed_at ? new Date(s.completed_at) : null,
+    completedById: s.completed_by_id ?? null,
+    responsibleId: s.responsible_id ?? null,
+    responsibleName: s.responsible_name ?? null,
+    productId: s.product_id,
+  }
+}
+
+/** Etapa de plantilla de un tipo de producto. */
+export function mapDbStageTemplate(t: DbStageTemplate): StageTemplate {
+  return {
+    id: t.id,
+    name: t.name,
+    sortOrder: t.sort_order,
+    productTypeId: t.product_type_id,
+  }
+}
+
+/**
+ * Tipo de producto. `url_fields` es jsonb: si viene con una forma inesperada
+ * se degrada a array vacío en vez de romper el render del formulario.
+ */
+export function mapDbProductType(t: DbProductType): ProductType {
+  const urlFields = Array.isArray(t.url_fields)
+    ? t.url_fields.filter((f): f is string => typeof f === 'string')
+    : []
+
+  return {
+    id: t.id,
+    name: t.name,
+    description: t.description ?? null,
+    isSystem: t.is_system,
+    urlFields,
+    stageTemplates:
+      t.stageTemplates
+        ?.map(mapDbStageTemplate)
+        .sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
+    createdAt: new Date(t.created_at),
+    updatedAt: new Date(t.updated_at),
   }
 }
 
@@ -106,11 +192,18 @@ export function mapDbProduct(product: DbProduct): Product {
     productiveUrl: product.productive_url ?? null,
     vercelDemoUrl: product.vercel_demo_url ?? null,
     wpContentProdUrl: product.wp_content_prod_url ?? null,
-    wpContentTestUrl: product.wp_content_test_url ?? null,
     chatbotUrl: product.chatbot_url ?? null,
     comments: product.comments ?? null,
+    productTypeId: product.product_type_id ?? null,
+    productType: product.productType
+      ? mapDbProductType(product.productType)
+      : null,
     milestones: product.milestones?.map(mapDbMilestone) ?? [],
     customUrls: product.customUrls ?? [],
+    stages:
+      product.stages
+        ?.map(mapDbProductStage)
+        .sort((a, b) => a.sortOrder - b.sortOrder) ?? [],
     createdById: product.created_by_id ?? undefined,
     updatedById: product.updated_by_id ?? undefined,
     createdBy: product.createdBy ? mapDbUserRef(product.createdBy) : undefined,

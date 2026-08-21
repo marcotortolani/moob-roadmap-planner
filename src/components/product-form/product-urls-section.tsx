@@ -84,24 +84,6 @@ export function ProductUrlsSection({
       />
       <FormField
         control={control}
-        name="wpContentTestUrl"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>URL Content Test (WordPress)</FormLabel>
-            <FormControl>
-              <Input
-                placeholder="https://..."
-                {...field}
-                type="url"
-                aria-label="URL del contenido WordPress de pruebas"
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
         name="chatbotUrl"
         render={({ field }) => (
           <FormItem>

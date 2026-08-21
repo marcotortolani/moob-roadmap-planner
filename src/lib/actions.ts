@@ -44,7 +44,6 @@ interface RawProduct {
   productiveUrl?: string | null
   vercelDemoUrl?: string | null
   wpContentProdUrl?: string | null
-  wpContentTestUrl?: string | null
   chatbotUrl?: string | null
   comments?: string | null
   cardColor: string
@@ -125,7 +124,10 @@ export async function createOrUpdateProduct(
     }
   }
 
-  const { milestones, customUrls, ...productData } = validatedFields.data
+  // `stages` (checklist) se persiste aparte en la Fase 2: se descarta acá para
+  // no mezclarlo con los campos escalares del producto.
+  const { milestones, customUrls, stages: _stages, ...productData } =
+    validatedFields.data
 
   try {
     if (productId) {
@@ -152,7 +154,6 @@ export async function createOrUpdateProduct(
         productiveUrl: productData.productiveUrl || null,
         vercelDemoUrl: productData.vercelDemoUrl || null,
         wpContentProdUrl: productData.wpContentProdUrl || null,
-        wpContentTestUrl: productData.wpContentTestUrl || null,
         chatbotUrl: productData.chatbotUrl || null,
         comments: productData.comments || null,
         milestones: updatedMilestones,
@@ -199,7 +200,6 @@ export async function createOrUpdateProduct(
         productiveUrl: productData.productiveUrl || null,
         vercelDemoUrl: productData.vercelDemoUrl || null,
         wpContentProdUrl: productData.wpContentProdUrl || null,
-        wpContentTestUrl: productData.wpContentTestUrl || null,
         chatbotUrl: productData.chatbotUrl || null,
         comments: productData.comments || null,
         milestones: newMilestones,

@@ -6,6 +6,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.10.0] - 2026-08-22
+
+### Added
+
+- **Tipos de producto (`product_types`) — Fase 1 del plan de mejoras v1.0 (`PLAN-MEJORAS-2026.md`)** — La app deja de asumir que todo producto es un portal de contenido. Un tipo de producto define qué campos de URL aplican (`url_fields`) y su plantilla de etapas. Seed de dos tipos de sistema: "Portal de contenido" (comportamiento histórico, 9 etapas) y "Genérico / a medida" (checklist libre). Migración: `sql/migrations/001-product-types-and-stages.sql` (idempotente, transaccional, con RLS e índices).
+- **Checklist de etapas (`product_stages` + `stage_templates`)** — Nuevo modelo de avance operativo por producto, separado de `milestones` (que sigue siendo la planificación con fechas del calendario). Cada etapa tiene orden, responsable (usuario de la app o texto libre para externos), estado de completada con quién y cuándo. Backfill: todos los productos existentes reciben las 9 etapas del portal. Tipos TS + schemas Zod (`ProductType`, `StageTemplate`, `ProductStage`) y mappers DB↔app con tests (+31 tests, 91 en total).
+- **RLS de las tablas nuevas** — `product_stages` con el criterio de `milestones` (escritura ADMIN/USER); `product_types` y `stage_templates` solo-ADMIN. Los tipos de sistema no pueden borrarse ni siendo ADMIN.
+
+### Removed
+
+- **Campo "URL de test de WordPress" (`wpContentTestUrl`)** — Eliminado de tipos, schema Zod, formulario, detalle, historial, export y mappers. La columna `wp_content_test_url` permanece en la DB (marcada `@deprecated`) hasta el drop físico en una migración posterior.
+
+### Notes
+
+- La UI de tipos y checklist llega en la Fase 2; en esta versión `product.stages` y `productType` aún no se consultan desde `use-products.ts`.
+
+---
+
 ## [0.9.1] - 2026-08-21
 
 ### Fixed
@@ -134,8 +152,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 - **Skeleton infinito post-inactividad (bug de producción)** — Tras horas de inactividad, la app quedaba congelada en estado de carga infinita sin hacer ninguna petición de red. El problema eran tres fallos compuestos del lado del cliente:
 
   - **RC1:** El `networkMode: 'online'` por defecto de React Query pausaba silenciosamente todas las queries cuando `navigator.onLine` era brevemente `false` al despertar el dispositivo. El evento `online` del navegador a veces nunca se dispara tras un sueño largo → queries pausadas indefinidamente. Corregido con `networkMode: 'always'` en los defaults del QueryClient (`src/lib/react-query/client.ts`).
-
-
 
   - **RC2:** `invalidateQueries()` en el handler de `TOKEN_REFRESHED` solo se ejecutaba si `fetchUserData` tenía éxito. Un error transitorio de DB dejaba la caché de React Query vacía sin trigger para refetch. Corregido moviendo `invalidateQueries()` a un bloque `finally` para que siempre se ejecute mientras la sesión sea válida (`src/context/auth-context.tsx`).
 

@@ -98,11 +98,13 @@ export interface Database {
           productive_url: string | null
           vercel_demo_url: string | null
           wp_content_prod_url: string | null
+          /** @deprecated Columna legacy: la app ya no la lee ni la escribe. Se dropea en una migración posterior. */
           wp_content_test_url: string | null
           chatbot_url: string | null
           comments: string | null
           card_color: string
           status: 'PLANNED' | 'IN_PROGRESS' | 'DEMO_OK' | 'LIVE'
+          product_type_id: string | null
           created_by_id: string
           updated_by_id: string | null
           created_at: string
@@ -124,6 +126,7 @@ export interface Database {
           comments?: string | null
           card_color?: string
           status?: 'PLANNED' | 'IN_PROGRESS' | 'DEMO_OK' | 'LIVE'
+          product_type_id?: string | null
           created_by_id: string
           updated_by_id?: string | null
           created_at?: string
@@ -145,6 +148,7 @@ export interface Database {
           comments?: string | null
           card_color?: string
           status?: 'PLANNED' | 'IN_PROGRESS' | 'DEMO_OK' | 'LIVE'
+          product_type_id?: string | null
           created_by_id?: string
           updated_by_id?: string | null
           created_at?: string
@@ -178,6 +182,102 @@ export interface Database {
           start_date?: string
           end_date?: string
           status?: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'
+          product_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      product_types: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          is_system: boolean
+          url_fields: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          is_system?: boolean
+          url_fields?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          is_system?: boolean
+          url_fields?: Json
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      stage_templates: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          product_type_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          product_type_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          product_type_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      product_stages: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          completed: boolean
+          completed_at: string | null
+          completed_by_id: string | null
+          responsible_id: string | null
+          responsible_name: string | null
+          product_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          completed?: boolean
+          completed_at?: string | null
+          completed_by_id?: string | null
+          responsible_id?: string | null
+          responsible_name?: string | null
+          product_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          completed?: boolean
+          completed_at?: string | null
+          completed_by_id?: string | null
+          responsible_id?: string | null
+          responsible_name?: string | null
           product_id?: string
           created_at?: string
           updated_at?: string
