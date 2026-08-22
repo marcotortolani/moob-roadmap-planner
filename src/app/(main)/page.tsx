@@ -5,7 +5,7 @@
 // NOTE: 'export const dynamic' was removed from here because route segment
 // configs are IGNORED in 'use client' files. It's now in layout.tsx (server component).
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { ProductList } from '@/components/product-list'
 import { ProductCalendar } from '@/components/product-calendar'
 import { FloatingActionButton } from '@/components/floating-action-button'
@@ -26,6 +26,7 @@ import { MailGroupsAdminModal } from '@/components/mail-groups-admin-modal'
 import { useIsAdmin } from '@/lib/rbac/hooks'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Status } from '@/lib/types'
+import type { CalendarExportFilters } from '@/lib/calendar-export'
 import {
   ProductListSkeleton,
   ProductCalendarSkeleton,
@@ -241,6 +242,28 @@ function ProductsData({ view }: { view: string }) {
     }
   }, [filteredAndSortedProducts])
 
+  // Fase 4: filtros activos que el export a PDF puede respetar.
+  // NOTA: year/quarter quedan fuera a propósito — el rango del export ya define
+  // la ventana temporal del PDF.
+  const exportFilters = useMemo<CalendarExportFilters>(
+    () => ({
+      search: searchTerm,
+      status: statusFilter,
+      operator: operatorFilter,
+      country: countryFilter,
+      language: languageFilter,
+      productType: productTypeFilter,
+    }),
+    [
+      searchTerm,
+      statusFilter,
+      operatorFilter,
+      countryFilter,
+      languageFilter,
+      productTypeFilter,
+    ],
+  )
+
   if (loading) {
     return <ViewSkeleton view={view} />
   }
@@ -414,7 +437,11 @@ function ProductsData({ view }: { view: string }) {
       <div className="relative flex-1 overflow-hidden">
         <ViewTransitionWrapper view={view}>
           {view === 'calendar' ? (
-            <ProductCalendar products={products} />
+            <ProductCalendar
+              products={products}
+              exportFilters={exportFilters}
+              activeFilterCount={activeFilterCount}
+            />
           ) : (
             <ProductList
               products={filteredAndSortedProducts}

@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CalendarDays, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface CalendarHeaderProps {
@@ -9,6 +9,8 @@ interface CalendarHeaderProps {
   onNextMonth: () => void
   onToday: () => void
   onManageHolidays: () => void
+  /** Abre el modal de export a PDF. Si no se pasa, el botón no se muestra. */
+  onExportPdf?: () => void
 }
 
 export function CalendarHeader({
@@ -17,6 +19,7 @@ export function CalendarHeader({
   onNextMonth,
   onToday,
   onManageHolidays,
+  onExportPdf,
 }: CalendarHeaderProps) {
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between mb-4 gap-2">
@@ -58,6 +61,17 @@ export function CalendarHeader({
           <CalendarDays className="h-4 w-4 mr-2" />
           <span className="hidden sm:inline">Gestionar Feriados</span>
         </Button>
+        {onExportPdf && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onExportPdf}
+            aria-label="Exportar calendario a PDF"
+          >
+            <Printer className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Exportar PDF</span>
+          </Button>
+        )}
       </div>
     </div>
   )

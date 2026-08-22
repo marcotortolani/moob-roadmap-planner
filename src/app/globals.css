@@ -329,3 +329,306 @@ body {
     );
   }
 }
+
+/* ==========================================================================
+   Fase 4 — Vista de impresión del calendario (/print/calendar)
+   Clases propias con prefijo print-*; no se usan tokens de tema para que el
+   PDF salga idéntico con dark mode activo o no.
+   ========================================================================== */
+
+.print-root {
+  /* Siempre claro, sin importar el tema de la app. */
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  padding: 16px;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.print-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 2px solid #000000;
+  background: #f5f5f5;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.print-toolbar-range {
+  color: #525252;
+}
+
+.print-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #000000;
+  background: #ffffff;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 0 #000000;
+}
+
+.print-toolbar-button:hover {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.print-status {
+  padding: 16px;
+  font-size: 14px;
+  color: #525252;
+}
+
+/* --- Portada ------------------------------------------------------------- */
+
+.print-cover {
+  border: 3px solid #000000;
+  padding: 32px;
+  margin-bottom: 24px;
+}
+
+.print-cover-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #525252;
+}
+
+.print-cover-title {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-top: 6px;
+}
+
+.print-cover-range {
+  font-size: 18px;
+  margin-top: 8px;
+  text-transform: capitalize;
+}
+
+.print-cover-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin-top: 28px;
+  font-size: 12px;
+}
+
+.print-cover-meta dt {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #525252;
+  font-size: 10px;
+}
+
+.print-cover-meta dd {
+  margin-top: 2px;
+}
+
+/* --- Grilla mensual ------------------------------------------------------ */
+
+.print-month {
+  margin-bottom: 24px;
+}
+
+.print-month-title {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: capitalize;
+  margin-bottom: 8px;
+}
+
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  border: 2px solid #000000;
+}
+
+.print-weekday {
+  border-bottom: 2px solid #000000;
+  border-right: 1px solid #000000;
+  background: #e5e5e5;
+  padding: 5px 4px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.print-weekday:nth-child(5) {
+  border-right: none;
+}
+
+.print-cell {
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  min-height: 78px;
+  padding: 3px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.print-cell:nth-child(5n) {
+  border-right: none;
+}
+
+.print-cell-outside {
+  background: #fafafa;
+  color: #a3a3a3;
+}
+
+.print-cell-nonbusiness {
+  background: #f0f0f0;
+}
+
+.print-cell-holiday {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(212 212 212) 0px,
+    rgb(212 212 212) 6px,
+    rgb(255 255 255) 6px,
+    rgb(255 255 255) 12px
+  );
+}
+
+.print-day-number {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.print-holiday-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  padding-top: 6px;
+}
+
+.print-holiday-name {
+  background: #d4d4d4;
+  color: #000000;
+  border-radius: 9999px;
+  padding: 1px 8px;
+  font-size: 8.5px;
+  text-align: center;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+.print-product-card {
+  border-style: solid;
+  border-color: #000000;
+  color: #ffffff;
+  padding: 2px 3px;
+  margin-bottom: 2px;
+  font-size: 8.5px;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.print-product-name {
+  display: block;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.print-product-meta {
+  display: block;
+  opacity: 0.85;
+  word-break: break-word;
+}
+
+.print-product-milestone {
+  display: block;
+  font-style: italic;
+  font-weight: 600;
+  padding-top: 1px;
+  word-break: break-word;
+}
+
+/* --- Reglas de impresión ------------------------------------------------- */
+
+@media print {
+  .print-hide,
+  .print-toolbar {
+    display: none !important;
+  }
+
+  html,
+  body,
+  .print-root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Preserva los colores de las cards y el rayado de feriados en papel. */
+  .print-root,
+  .print-root * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Portada y cada mes ocupan su propia página. */
+  .print-cover {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-month {
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 0;
+  }
+
+  .print-month:last-of-type {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-grid {
+    width: 100%;
+  }
+
+  .print-cell {
+    min-height: 68px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-month-title {
+    font-size: 14pt;
+  }
+
+  .print-weekday {
+    font-size: 8pt;
+  }
+
+  .print-day-number {
+    font-size: 7.5pt;
+  }
+
+  .print-product-card,
+  .print-holiday-name {
+    font-size: 6.5pt;
+  }
+}

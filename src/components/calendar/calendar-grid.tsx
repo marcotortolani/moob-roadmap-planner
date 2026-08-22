@@ -1,17 +1,15 @@
 import { useMemo, useCallback } from 'react'
-import {
-  format,
-  startOfWeek,
-  addDays,
-  getDay,
-  isWithinInterval,
-  isSameDay,
-  eachDayOfInterval,
-  startOfDay,
-} from 'date-fns'
+import { format, startOfWeek, addDays, getDay } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CalendarDayCell } from './calendar-day-cell'
-import { isBusinessDay, getBusinessDaysInRange } from '@/lib/business-days'
+import { isBusinessDay } from '@/lib/business-days'
+import {
+  buildProductCardTypes,
+  cardTypeKey,
+  findMilestoneForDay,
+  getHolidaysForDay,
+  getProductsForDay as getProductsForDayPure,
+} from '@/lib/calendar-layout'
 import type { Product, Milestone, Holiday, DragCardType } from '@/lib/types'
 
 interface DragState {
@@ -71,75 +69,32 @@ export function CalendarGrid({
     return map
   }, [daysInMonth, holidays])
 
-  // Memoize card types for each product-day combination
-  const productCardTypes = useMemo(() => {
-    const types = new Map<string, DragCardType>()
-    products.forEach((product) => {
-      // Use getBusinessDaysInRange to get only business days (excludes weekends AND holidays)
-      // This matches the draggable days in the calendar
-      const businessDays = getBusinessDaysInRange(
-        product.startDate,
-        product.endDate,
-        holidays,
-      )
+  // Memoize card types for each product-day combination.
+  // La lógica de solapamiento vive en @/lib/calendar-layout para compartirla
+  // con la vista de impresión (/print/calendar) sin duplicarla.
+  const productCardTypes = useMemo(
+    () => buildProductCardTypes(products, holidays),
+    [products, holidays],
+  )
 
-      // Mark ALL calendar days for this product, not just business days
-      // This ensures products show on all days but only business days are draggable
-      const allDays = eachDayOfInterval({
-        start: product.startDate,
-        end: product.endDate,
-      })
-
-      allDays.forEach((day) => {
-        const key = `${product.id}-${format(day, 'yyyy-MM-dd')}`
-        const businessDayIndex = businessDays.findIndex((bd) =>
-          isSameDay(bd, day),
-        )
-
-        if (businessDayIndex === -1) {
-          // Not a business day - mark as middle (not draggable)
-          types.set(key, 'middle')
-        } else if (businessDays.length === 1) {
-          types.set(key, 'single')
-        } else if (businessDayIndex === 0) {
-          types.set(key, 'first')
-        } else if (businessDayIndex === businessDays.length - 1) {
-          types.set(key, 'last')
-        } else {
-          types.set(key, 'middle')
-        }
-      })
-    })
-    return types
-  }, [products, holidays])
-
-  const getProductsForDay = useCallback((day: Date): Product[] => {
-    // Normalize all dates to start of day to avoid timezone issues
-    const normalizedDay = startOfDay(day)
-    return products.filter((p) => {
-      const normalizedStart = startOfDay(p.startDate)
-      const normalizedEnd = startOfDay(p.endDate)
-      return isWithinInterval(normalizedDay, {
-        start: normalizedStart,
-        end: normalizedEnd,
-      })
-    })
-  }, [products])
+  const getProductsForDay = useCallback(
+    (day: Date): Product[] => getProductsForDayPure(products, day),
+    [products],
+  )
 
   const getMilestoneForDay = (
     day: Date,
     productId: string,
   ): Milestone | undefined => {
     const product = products.find((p) => p.id === productId)
-    return product?.milestones.find((m) => isSameDay(m.startDate, day))
+    return product ? findMilestoneForDay(product, day) : undefined
   }
 
   const getProductCardType = (
     product: Product,
     currentDay: Date,
   ): DragCardType => {
-    const key = `${product.id}-${format(currentDay, 'yyyy-MM-dd')}`
-    return productCardTypes.get(key) || 'middle'
+    return productCardTypes.get(cardTypeKey(product.id, currentDay)) || 'middle'
   }
 
   return (
@@ -171,9 +126,7 @@ export function CalendarGrid({
         }
 
         // Get ALL holidays for this day (can be multiple)
-        const dayHolidays = holidays.filter((h) =>
-          isSameDay(startOfDay(h.date), startOfDay(day)),
-        )
+        const dayHolidays = getHolidaysForDay(holidays, day)
         const productEvents =
           dayHolidays.length === 0 ? getProductsForDay(day) : []
 

@@ -6,6 +6,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.13.0] - 2026-08-22
+
+### Added
+
+- **Export del calendario a PDF — Fase 4 del plan de mejoras v1.0** — Botón "Exportar PDF" en el header de la vista calendario que abre un modal de configuración (`calendar-export-modal.tsx`): 5 presets de rango (mes actual, últimos 3/6 meses, año actual, año pasado + actual) y rango custom mes/año con tope de 36 meses; toggles de respetar filtros activos, feriados, hitos y portada; orientación apaisado/vertical.
+- **Ruta de impresión `/print/calendar`** — Server component fuera del route group `(main)` (sin header de la app) que renderiza portada opcional + una grilla mensual por página y dispara `window.print()` al terminar de cargar (el PDF se guarda desde el diálogo nativo del navegador). Config completa por query params; una URL inválida cae al mes actual en vez de romper. Siempre renderiza en tema claro, con `print-color-adjust: exact` para preservar colores de cards y feriados, y `@page size` dinámico según la orientación elegida. Sin dependencias nuevas (nada de jsPDF/html2canvas).
+- **`src/lib/calendar-layout.ts`** — Extracción pura (sin cambio de conducta) de la lógica de solapamiento y armado de grilla que compartían la vista interactiva y la de impresión; el calendario con drag & drop queda intacto.
+- **`src/lib/calendar-export.ts`** — Presets, generación de meses del rango, validación (máx. 36 meses), serialización de config y filtros; 47 tests nuevos (188 en total).
+
+### Notes
+
+- En Chrome, activar **"Gráficos de fondo"** en el diálogo de impresión para que salgan los colores de las cards.
+- Hallazgo documentado (pre-existente, sin cambios): la vista calendario en pantalla recibe los productos **sin filtrar** — los filtros de la barra solo afectan a la vista lista. El toggle "respetar filtros" del export sí los aplica, por lo que el PDF puede diferir de lo que muestra el calendario en pantalla.
+
+---
+
 ## [0.12.0] - 2026-08-22
 
 ### Added

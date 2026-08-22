@@ -24,7 +24,16 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ProductDetailModal } from './product-detail-modal'
 import { HolidayManagementModal } from './holiday-management-modal'
-import { CalendarHeader, CalendarGrid, CalendarDragOverlay } from './calendar'
+import {
+  CalendarHeader,
+  CalendarGrid,
+  CalendarDragOverlay,
+  CalendarExportModal,
+} from './calendar'
+import {
+  EMPTY_EXPORT_FILTERS,
+  type CalendarExportFilters,
+} from '@/lib/calendar-export'
 import { useCalendarDrag } from '@/hooks/use-calendar-drag'
 import { useHolidays } from '@/hooks/queries'
 import { useAuth } from '@/context/auth-context'
@@ -32,12 +41,25 @@ import { useToast } from '@/hooks/use-toast'
 import { usePermissionChecks } from '@/lib/rbac/hooks'
 import type { Product, Holiday } from '@/lib/types'
 
-export function ProductCalendar({ products }: { products: Product[] }) {
+interface ProductCalendarProps {
+  products: Product[]
+  /** Filtros activos de la vista, para el export a PDF. */
+  exportFilters?: CalendarExportFilters
+  /** Cantidad de filtros activos (informativo en el modal de export). */
+  activeFilterCount?: number
+}
+
+export function ProductCalendar({
+  products,
+  exportFilters,
+  activeFilterCount = 0,
+}: ProductCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   )
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false)
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false)
 
   const { user } = useAuth()
   const { toast } = useToast()
@@ -163,6 +185,7 @@ export function ProductCalendar({ products }: { products: Product[] }) {
             onNextMonth={nextMonth}
             onToday={goToToday}
             onManageHolidays={() => setIsHolidayModalOpen(true)}
+            onExportPdf={() => setIsExportModalOpen(true)}
           />
 
           <CalendarGrid
@@ -192,6 +215,12 @@ export function ProductCalendar({ products }: { products: Product[] }) {
       <HolidayManagementModal
         isOpen={isHolidayModalOpen}
         onClose={() => setIsHolidayModalOpen(false)}
+      />
+      <CalendarExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        filters={exportFilters ?? EMPTY_EXPORT_FILTERS}
+        activeFilterCount={activeFilterCount}
       />
     </TooltipProvider>
   )
