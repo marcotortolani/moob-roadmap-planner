@@ -112,6 +112,26 @@ CREATE POLICY "Admins can delete product_names"
     )
   );
 
+-- ===== DB-01 (extensión v1.0): product_stages DELETE → solo ADMIN =====
+-- La migración 001 de features creó el DELETE para ADMIN+USER (patrón milestones).
+-- Se restringe SOLO el DELETE directo a ADMIN, por consistencia con el RBAC y
+-- porque el borrado legítimo de etapas pasa por la RPC replace_product_children
+-- (SECURITY DEFINER, bypassa RLS). ⚠️ NO se toca INSERT/UPDATE: el toggle de
+-- "completada" del checklist usa UPDATE directo (no la RPC), así que restringir
+-- UPDATE rompería el checklist para el rol USER.
+DROP POLICY IF EXISTS "Admin and User can delete product_stages" ON public.product_stages;
+DROP POLICY IF EXISTS "Admins can delete product_stages" ON public.product_stages;
+
+CREATE POLICY "Admins can delete product_stages"
+  ON public.product_stages FOR DELETE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.auth_user_id = (SELECT auth.uid())::text
+        AND u.role::text = 'ADMIN'
+    )
+  );
+
 COMMIT;
 
 -- ============================================================================
@@ -120,6 +140,6 @@ COMMIT;
 SELECT tablename, policyname, roles::text, cmd
 FROM pg_policies
 WHERE schemaname = 'public'
-  AND tablename IN ('milestones','custom_urls','holidays','operators','product_names')
+  AND tablename IN ('milestones','custom_urls','holidays','operators','product_names','product_stages')
   AND cmd = 'DELETE'
 ORDER BY tablename;
