@@ -165,6 +165,7 @@ export function ToolsSheet({
                       size="sm"
                       onClick={() => onDeleteFilter(preset.id)}
                       className="h-6 w-6 p-0 hover:bg-red-100"
+                      aria-label={`Eliminar filtro guardado ${preset.name}`}
                     >
                       <X className="h-3 w-3" />
                     </Button>

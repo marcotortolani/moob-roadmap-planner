@@ -200,8 +200,8 @@ export function AvatarUpload({
       }
 
       toast({
-        title: 'Avatar actualizado',
-        description: 'Tu foto de perfil ha sido actualizada.',
+        title: 'Imagen cargada',
+        description: 'Recuerda pulsar "Guardar Cambios" para aplicar la nueva foto.',
       });
 
       // Reset to idle after 1s

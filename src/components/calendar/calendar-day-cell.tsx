@@ -101,7 +101,7 @@ export const CalendarDayCell = memo(function CalendarDayCell({
         isOver && !isBusinessDayValue && 'ring-2 ring-destructive',
       )}
       role="gridcell"
-      aria-label={`${format(day, 'd')} de ${format(day, 'MMMM yyyy')}${hasHolidays ? ` - Feriados: ${dayHolidays.map((h) => h.name).join(', ')}` : ''}`}
+      aria-label={`${format(day, 'd')} de ${format(day, 'MMMM yyyy', { locale: es })}${hasHolidays ? ` - Feriados: ${dayHolidays.map((h) => h.name).join(', ')}` : ''}`}
     >
       <time
         dateTime={dateStr}

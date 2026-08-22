@@ -51,7 +51,7 @@ export default function AuthLayout({
               />
             </a>
           </Button>
-          <p>© 2026 Media-Moob · Roadmap Planner</p>
+          <p>© {new Date().getFullYear()} Media-Moob · Roadmap Planner</p>
         </div>
       </footer>
     </div>
