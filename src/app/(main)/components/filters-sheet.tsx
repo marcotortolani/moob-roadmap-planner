@@ -39,11 +39,14 @@ interface FiltersSheetProps {
   onCountryChange: (value: string) => void
   languageFilter: string
   onLanguageChange: (value: string) => void
+  productTypeFilter: string
+  onProductTypeChange: (value: string) => void
   sortOption: SortOption
   onSortChange: (value: SortOption) => void
   uniqueYears: number[]
   uniqueOperators: string[]
   uniqueCountries: string[]
+  uniqueProductTypes: { id: string; name: string }[]
 }
 
 export function FiltersSheet({
@@ -62,11 +65,14 @@ export function FiltersSheet({
   onCountryChange,
   languageFilter,
   onLanguageChange,
+  productTypeFilter,
+  onProductTypeChange,
   sortOption,
   onSortChange,
   uniqueYears,
   uniqueOperators,
   uniqueCountries,
+  uniqueProductTypes,
 }: FiltersSheetProps) {
   // Helper function to get country name from code
   const getCountryName = (code: string) => {
@@ -192,6 +198,29 @@ export function FiltersSheet({
                 {ENABLED_LANGUAGES.map((lang) => (
                   <SelectItem key={lang.code} value={lang.code}>
                     {lang.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={productTypeFilter}
+              onValueChange={onProductTypeChange}
+            >
+              <SelectTrigger aria-label="Filtrar por tipo de producto">
+                {productTypeFilter === 'all' ? (
+                  'Tipo'
+                ) : (
+                  <span>
+                    {uniqueProductTypes.find((t) => t.id === productTypeFilter)
+                      ?.name ?? 'Tipo'}
+                  </span>
+                )}
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {uniqueProductTypes.map((type) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    {type.name}
                   </SelectItem>
                 ))}
               </SelectContent>

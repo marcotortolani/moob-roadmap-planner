@@ -20,7 +20,9 @@ import { ToolsSheet } from '@/components/tools-sheet'
 import { FilterPreset, useSavedFilters } from '@/hooks/use-saved-filters'
 import { exportToExcel, exportToCSV } from '@/lib/export'
 import { Button } from '@/components/ui/button'
-import { CheckSquare, X } from 'lucide-react'
+import { CheckSquare, Layers, X } from 'lucide-react'
+import { ProductTypesAdminModal } from '@/components/product-types-admin-modal'
+import { useIsAdmin } from '@/lib/rbac/hooks'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Status } from '@/lib/types'
 import {
@@ -39,6 +41,9 @@ import {
 function ProductsData({ view }: { view: string }) {
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false)
   const [selectionMode, setSelectionMode] = useState(false)
+  // Administración de tipos de producto (solo ADMIN)
+  const [isTypesModalOpen, setIsTypesModalOpen] = useState(false)
+  const isAdmin = useIsAdmin()
 
   const {
     products,
@@ -51,18 +56,21 @@ function ProductsData({ view }: { view: string }) {
     operatorFilter,
     countryFilter,
     languageFilter,
+    productTypeFilter,
     yearFilter,
     quarterFilter,
     sortOption,
     uniqueOperators,
     uniqueCountries,
     uniqueYears,
+    uniqueProductTypes,
     activeFilterCount,
     setSearchTerm,
     setStatusFilter,
     setOperatorFilter,
     setCountryFilter,
     setLanguageFilter,
+    setProductTypeFilter,
     setYearFilter,
     setQuarterFilter,
     setSortOption,
@@ -255,11 +263,14 @@ function ProductsData({ view }: { view: string }) {
               onCountryChange={setCountryFilter}
               languageFilter={languageFilter}
               onLanguageChange={setLanguageFilter}
+              productTypeFilter={productTypeFilter}
+              onProductTypeChange={setProductTypeFilter}
               sortOption={sortOption}
               onSortChange={setSortOption}
               uniqueYears={uniqueYears}
               uniqueOperators={uniqueOperators}
               uniqueCountries={uniqueCountries}
+              uniqueProductTypes={uniqueProductTypes}
               activeFilterCount={activeFilterCount}
               onClearFilters={clearFilters}
             />
@@ -281,11 +292,14 @@ function ProductsData({ view }: { view: string }) {
               onCountryChange={setCountryFilter}
               languageFilter={languageFilter}
               onLanguageChange={setLanguageFilter}
+              productTypeFilter={productTypeFilter}
+              onProductTypeChange={setProductTypeFilter}
               sortOption={sortOption}
               onSortChange={setSortOption}
               uniqueYears={uniqueYears}
               uniqueOperators={uniqueOperators}
               uniqueCountries={uniqueCountries}
+              uniqueProductTypes={uniqueProductTypes}
             />
 
             <ActiveFiltersBadges
@@ -296,6 +310,10 @@ function ProductsData({ view }: { view: string }) {
               operatorFilter={operatorFilter}
               countryFilter={countryFilter}
               languageFilter={languageFilter}
+              productTypeFilter={productTypeFilter}
+              productTypeName={
+                uniqueProductTypes.find((t) => t.id === productTypeFilter)?.name
+              }
               activeFilterCount={activeFilterCount}
               onRemoveFilter={removeFilter}
               onClearAll={clearFilters}
@@ -320,6 +338,8 @@ function ProductsData({ view }: { view: string }) {
                     onDeleteFilter={handleDeleteFilterPreset}
                     selectionMode={selectionMode}
                     onToggleSelectionMode={toggleSelectionMode}
+                    canManageProductTypes={isAdmin}
+                    onManageProductTypes={() => setIsTypesModalOpen(true)}
                   />
                 </div>
 
@@ -327,6 +347,19 @@ function ProductsData({ view }: { view: string }) {
                 <div className="hidden md:flex md:items-center md:gap-2">
                   {/* Sprint 7.3: Export to Excel/CSV */}
                   <ExportMenu products={filteredAndSortedProducts} />
+
+                  {/* Fase 2: administración de tipos de producto (ADMIN) */}
+                  {isAdmin && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsTypesModalOpen(true)}
+                      className="gap-2"
+                    >
+                      <Layers className="h-4 w-4" />
+                      Tipos
+                    </Button>
+                  )}
 
                   {/* Sprint 7.2: Saved Filters */}
                   <SavedFiltersMenu
@@ -388,6 +421,14 @@ function ProductsData({ view }: { view: string }) {
         onChangeStatus={handleChangeStatus}
         isVisible={selectionMode && selectedCount > 0}
       />
+
+      {/* Fase 2: modal de administración de tipos de producto (solo ADMIN) */}
+      {isAdmin && (
+        <ProductTypesAdminModal
+          isOpen={isTypesModalOpen}
+          onClose={() => setIsTypesModalOpen(false)}
+        />
+      )}
 
       {/* Floating Action Button for creating new products */}
       <FloatingActionButton />

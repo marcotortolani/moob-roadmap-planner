@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import { mapDbProduct, type DbProduct, generateRandomColor } from '@/lib/data-mappers'
 import type { Milestone, CustomUrl } from '@/lib/types'
+import { buildStageRows, type StageInput } from '@/lib/stages'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/context/auth-context'
 import { logAuditEventFromClient } from '@/lib/audit-client'
@@ -34,7 +35,15 @@ function buildCustomUrlRows(customUrls: CustomUrl[], productId: string, preserve
 }
 
 /**
- * DATA-01: Reemplaza los hijos de un producto (milestones + custom_urls) de
+ * Etapas tal como las manda el formulario (checklist editable).
+ * El completado NO se edita desde el form: lo preserva la RPC (ver
+ * sql/migrations/002-replace-product-children-stages.sql).
+ */
+export type ProductStageInput = StageInput
+
+/**
+ * DATA-01: Reemplaza los hijos de un producto (milestones + custom_urls +
+ * product_stages) de
  * forma atómica vía la RPC `replace_product_children` (delete+insert dentro de
  * una transacción de Postgres). Antes esto se hacía con delete()+insert()
  * separados y sin transacción: si el insert fallaba, el producto quedaba sin
@@ -47,6 +56,7 @@ async function replaceProductChildren(
   productId: string,
   milestones: ReturnType<typeof buildMilestoneRows> | null,
   customUrls: ReturnType<typeof buildCustomUrlRows> | null,
+  stages: ReturnType<typeof buildStageRows> | null = null,
 ): Promise<void> {
   const supabase = createClient()
   // NULL (no undefined) le indica a la RPC "no tocar ese conjunto de hijos".
@@ -60,6 +70,7 @@ async function replaceProductChildren(
     p_product_id: productId,
     p_milestones: milestones ?? null,
     p_custom_urls: customUrls ?? null,
+    p_stages: stages ?? null,
   })
 
   if (error) {
@@ -118,8 +129,11 @@ async function fetchProducts(filters?: ProductFilters): Promise<Product[]> {
       updated_at,
       created_by_id,
       updated_by_id,
+      product_type_id,
       milestones(id, name, start_date, end_date, status, product_id),
-      customUrls:custom_urls(id, label, url, product_id)
+      customUrls:custom_urls(id, label, url, product_id),
+      stages:product_stages(id, name, sort_order, completed, completed_at, completed_by_id, responsible_id, responsible_name, product_id),
+      productType:product_types(id, name, description, is_system, url_fields, created_at, updated_at)
     `)
     .order('start_date', { ascending: false })
 
@@ -194,6 +208,8 @@ async function fetchProduct(id: string): Promise<Product> {
       *,
       milestones(*),
       customUrls:custom_urls(*),
+      stages:product_stages(*),
+      productType:product_types(*, stageTemplates:stage_templates(id, name, sort_order, product_type_id)),
       createdBy:created_by_id(id, email, first_name, last_name, avatar_url),
       updatedBy:updated_by_id(id, email, first_name, last_name, avatar_url)
     `)
@@ -242,9 +258,24 @@ export function useProduct(id: string) {
 }
 
 /**
+ * Payload de creación: igual que Product pero con el checklist en el formato
+ * liviano que produce el formulario (sin ids ni estado de completado).
+ */
+export type CreateProductInput = Omit<
+  Product,
+  'id' | 'createdAt' | 'updatedAt' | 'stages'
+> & { stages?: ProductStageInput[] }
+
+/** Payload de actualización parcial, con el mismo criterio para `stages`. */
+export type UpdateProductInput = Partial<Omit<Product, 'stages'>> & {
+  id: string
+  stages?: ProductStageInput[]
+}
+
+/**
  * Create a new product
  */
-async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product> {
+async function createProduct(product: CreateProductInput): Promise<Product> {
   const supabase = createClient()
   // Generate ID (Prisma uses cuid, but UUID is compatible)
   const newId = crypto.randomUUID()
@@ -272,6 +303,7 @@ async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'update
       comments: product.comments,
       card_color: cardColor,
       status: product.status,
+      product_type_id: product.productTypeId || null,
       created_by_id: product.createdById,
       updated_by_id: product.updatedById,
       created_at: now,
@@ -295,9 +327,14 @@ async function createProduct(product: Omit<Product, 'id' | 'createdAt' | 'update
   const customUrlRows = (product.customUrls && product.customUrls.length > 0)
     ? buildCustomUrlRows(product.customUrls, newId)
     : []
+  // Fase 2: el checklist de etapas del producto nuevo (el backfill SQL sólo
+  // cubre los productos que ya existían).
+  const stageRows = (product.stages && product.stages.length > 0)
+    ? buildStageRows(product.stages, newId)
+    : []
 
-  if (milestoneRows.length > 0 || customUrlRows.length > 0) {
-    await replaceProductChildren(newId, milestoneRows, customUrlRows)
+  if (milestoneRows.length > 0 || customUrlRows.length > 0 || stageRows.length > 0) {
+    await replaceProductChildren(newId, milestoneRows, customUrlRows, stageRows)
   }
 
   return fetchProduct(data.id)
@@ -385,7 +422,7 @@ export function useCreateProduct() {
 /**
  * Update an existing product
  */
-async function updateProduct({ id, ...updates }: Partial<Product> & { id: string }): Promise<Product> {
+async function updateProduct({ id, ...updates }: UpdateProductInput): Promise<Product> {
   const supabase = createClient()
   const updateData: Record<string, unknown> = {}
 
@@ -403,6 +440,7 @@ async function updateProduct({ id, ...updates }: Partial<Product> & { id: string
   if (updates.comments !== undefined) updateData.comments = updates.comments
   if (updates.cardColor !== undefined) updateData.card_color = updates.cardColor
   if (updates.status !== undefined) updateData.status = updates.status
+  if (updates.productTypeId !== undefined) updateData.product_type_id = updates.productTypeId || null
   if (updates.updatedById !== undefined) updateData.updated_by_id = updates.updatedById
 
   // Always update the updated_at timestamp
@@ -436,9 +474,14 @@ async function updateProduct({ id, ...updates }: Partial<Product> & { id: string
   const customUrlRows = updates.customUrls !== undefined
     ? buildCustomUrlRows(updates.customUrls, id, true)
     : null
+  // Fase 2: se preservan los ids para que la RPC pueda conservar el avance
+  // (completed/completed_at/completed_by_id) de las etapas que siguen existiendo.
+  const stageRows = updates.stages !== undefined
+    ? buildStageRows(updates.stages, id, { preserveIds: true })
+    : null
 
-  if (milestoneRows !== null || customUrlRows !== null) {
-    await replaceProductChildren(id, milestoneRows, customUrlRows)
+  if (milestoneRows !== null || customUrlRows !== null || stageRows !== null) {
+    await replaceProductChildren(id, milestoneRows, customUrlRows, stageRows)
   }
 
   return fetchProduct(id)
@@ -489,7 +532,9 @@ export function useUpdateProduct() {
           if (!old) return old
           return old.map((p) =>
             p.id === updatedProduct.id
-              ? { ...p, ...updatedProduct, updatedAt: new Date() }
+              ? // Cast: el payload trae las etapas en formato liviano
+                // (ProductStageInput); el cache optimista conserva el resto.
+                ({ ...p, ...updatedProduct, updatedAt: new Date() } as Product)
               : p
           )
         }

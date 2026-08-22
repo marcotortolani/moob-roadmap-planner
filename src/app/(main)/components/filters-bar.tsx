@@ -30,11 +30,14 @@ interface FiltersBarProps {
   onCountryChange: (value: string) => void
   languageFilter: string
   onLanguageChange: (value: string) => void
+  productTypeFilter: string
+  onProductTypeChange: (value: string) => void
   sortOption: SortOption
   onSortChange: (value: SortOption) => void
   uniqueYears: number[]
   uniqueOperators: string[]
   uniqueCountries: string[]
+  uniqueProductTypes: { id: string; name: string }[]
   activeFilterCount: number
   onClearFilters: () => void
 }
@@ -54,11 +57,14 @@ export const FiltersBar = memo(function FiltersBar({
   onCountryChange,
   languageFilter,
   onLanguageChange,
+  productTypeFilter,
+  onProductTypeChange,
   sortOption,
   onSortChange,
   uniqueYears,
   uniqueOperators,
   uniqueCountries,
+  uniqueProductTypes,
   activeFilterCount,
   onClearFilters,
 }: FiltersBarProps) {
@@ -200,6 +206,27 @@ export const FiltersBar = memo(function FiltersBar({
             ))}
           </SelectContent>
         </Select>
+        <Select value={productTypeFilter} onValueChange={onProductTypeChange}>
+          <SelectTrigger aria-label="Filtrar por tipo de producto">
+            {productTypeFilter === 'all' ? (
+              'Tipo'
+            ) : (
+              <span>
+                {uniqueProductTypes.find((t) => t.id === productTypeFilter)
+                  ?.name ?? 'Tipo'}
+              </span>
+            )}
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+            {uniqueProductTypes.map((type) => (
+              <SelectItem key={type.id} value={type.id}>
+                {type.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <Select
           value={sortOption}
           onValueChange={handleSortChange}

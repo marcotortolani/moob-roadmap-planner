@@ -16,10 +16,20 @@ import {
   Status,
 } from '@/lib/types'
 import { STATUS_OPTIONS, DEFAULT_COLORS } from '@/lib/constants'
+import {
+  normalizeStageOrder,
+  productStagesToFormData,
+  stagesMatchTemplate,
+  templateToStageForm,
+} from '@/lib/stages'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/context/auth-context'
 import { useBusinessDaysCalculator } from '@/hooks/use-business-days-calculator'
-import { useCreateProduct, useUpdateProduct } from '@/hooks/queries'
+import {
+  useCreateProduct,
+  useUpdateProduct,
+  useProductTypes,
+} from '@/hooks/queries'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -43,6 +53,16 @@ import {
   SheetDescription,
   SheetFooter,
 } from '@/components/ui/sheet'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { ColorPicker } from './color-picker'
@@ -51,6 +71,8 @@ import {
   ProductDatesSection,
   ProductUrlsSection,
   ProductMilestonesSection,
+  ProductTypeSection,
+  ProductStagesSection,
 } from './product-form/index'
 
 export default function ProductForm({ product }: { product?: Product }) {
@@ -58,6 +80,9 @@ export default function ProductForm({ product }: { product?: Product }) {
   const { user } = useAuth()
   const createProduct = useCreateProduct()
   const updateProduct = useUpdateProduct()
+  const { data: productTypes = [], isLoading: typesLoading } = useProductTypes()
+  // Tipo pendiente de confirmación cuando cambiarlo pisaría un checklist editado.
+  const [pendingTypeId, setPendingTypeId] = useState<string | null>(null)
 
   const isPending = product
     ? updateProduct.isPending
@@ -80,6 +105,8 @@ export default function ProductForm({ product }: { product?: Product }) {
       comments: product?.comments || '',
       cardColor: product?.cardColor || DEFAULT_COLORS[0],
       status: (product?.status as Status) || Status.PLANNED,
+      productTypeId: product?.productTypeId ?? undefined,
+      stages: productStagesToFormData(product?.stages),
       milestones:
         product?.milestones.map((m) => ({
           ...m,
@@ -109,6 +136,66 @@ export default function ProductForm({ product }: { product?: Product }) {
     name: 'customUrls',
   })
 
+  const {
+    fields: stageFields,
+    append: appendStage,
+    remove: removeStage,
+    move: moveStage,
+    replace: replaceStages,
+  } = useFieldArray({
+    control: form.control,
+    name: 'stages',
+  })
+
+  const selectedTypeId = form.watch('productTypeId')
+  const selectedType = productTypes.find((t) => t.id === selectedTypeId)
+
+  /** Reemplaza el checklist por la plantilla del tipo indicado. */
+  const applyTemplate = (typeId: string) => {
+    const type = productTypes.find((t) => t.id === typeId)
+    replaceStages(templateToStageForm(type?.stageTemplates))
+  }
+
+  /**
+   * Cambio de tipo de producto.
+   * - Editando un producto existente: sólo cambia el tipo, nunca el checklist.
+   * - Creando: precarga la plantilla. Si el usuario ya editó el checklist,
+   *   se pide confirmación antes de pisarlo.
+   */
+  const handleTypeChange = (typeId: string) => {
+    if (product) {
+      form.setValue('productTypeId', typeId)
+      return
+    }
+
+    const currentStages = form.getValues('stages') ?? []
+    const cameFromTemplate = stagesMatchTemplate(
+      currentStages,
+      selectedType?.stageTemplates,
+    )
+
+    if (currentStages.length > 0 && !cameFromTemplate) {
+      setPendingTypeId(typeId)
+      return
+    }
+
+    form.setValue('productTypeId', typeId)
+    applyTemplate(typeId)
+  }
+
+  const confirmTypeChange = () => {
+    if (!pendingTypeId) return
+    form.setValue('productTypeId', pendingTypeId)
+    applyTemplate(pendingTypeId)
+    setPendingTypeId(null)
+  }
+
+  const keepStagesOnTypeChange = () => {
+    if (!pendingTypeId) return
+    form.setValue('productTypeId', pendingTypeId)
+    setPendingTypeId(null)
+  }
+
   // Business days calculator hook
   const {
     dateInputMode,
@@ -128,13 +215,24 @@ export default function ProductForm({ product }: { product?: Product }) {
       return
     }
 
-    // El checklist de etapas se persiste aparte (Fase 2); acá solo viajan los
-    // datos del producto.
-    const { stages: _stages, ...productFields } = data
+    // El checklist viaja con el producto: la mutación lo persiste de forma
+    // atómica vía `replace_product_children` (ver use-products.ts). El estado
+    // de completado no se manda: lo preserva la RPC.
+    const { stages, ...productFields } = data
 
     const productData = {
       ...productFields,
-      stages: [],
+      stages: normalizeStageOrder(
+        (stages ?? [])
+          .filter((stage) => stage.name.trim().length > 0)
+          .map((stage) => ({
+            id: stage.id,
+            name: stage.name,
+            sortOrder: stage.sortOrder,
+            responsibleId: stage.responsibleId ?? null,
+            responsibleName: stage.responsibleName ?? null,
+          })),
+      ),
       createdById: user.id,
       updatedById: user.id,
     }
@@ -193,6 +291,16 @@ export default function ProductForm({ product }: { product?: Product }) {
         >
           <ProductBasicInfo control={form.control} />
 
+          <Separator className="bg-black" style={{ height: '2px' }} />
+
+          <ProductTypeSection
+            control={form.control}
+            productTypes={productTypes}
+            isLoading={typesLoading}
+            isEditing={!!product}
+            onTypeChange={handleTypeChange}
+          />
+
           <ProductDatesSection
             control={form.control}
             watch={form.watch}
@@ -221,11 +329,38 @@ export default function ProductForm({ product }: { product?: Product }) {
 
           <Separator className="bg-black" style={{ height: '2px' }} />
 
+          <ProductStagesSection
+            form={form}
+            stageFields={stageFields}
+            productTypeName={selectedType?.name}
+            onLoadTemplate={
+              selectedTypeId
+                ? () => applyTemplate(selectedTypeId)
+                : undefined
+            }
+            onAppendStage={() =>
+              appendStage({
+                name: '',
+                sortOrder: stageFields.length,
+                completed: false,
+                completedAt: null,
+                completedById: null,
+                responsibleId: null,
+                responsibleName: null,
+              })
+            }
+            onRemoveStage={removeStage}
+            onMoveStage={moveStage}
+          />
+
+          <Separator className="bg-black" style={{ height: '2px' }} />
+
           <ProductUrlsSection
             control={form.control}
             customUrlFields={customUrlFields}
             onAppendCustomUrl={() => appendCustomUrl({ label: '', url: '' })}
             onRemoveCustomUrl={removeCustomUrl}
+            visibleUrlFields={selectedType ? selectedType.urlFields : null}
           />
 
           <Separator className="bg-black" style={{ height: '2px' }} />
@@ -313,6 +448,38 @@ export default function ProductForm({ product }: { product?: Product }) {
           </SheetFooter>
         </form>
       </Form>
+
+      {/* Confirmación al cambiar de tipo con un checklist ya editado */}
+      <AlertDialog
+        open={!!pendingTypeId}
+        onOpenChange={(open) => {
+          if (!open) setPendingTypeId(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Reemplazar el checklist?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ya editaste las etapas de este producto. Podés reemplazarlas por
+              la plantilla del nuevo tipo o cambiar el tipo conservando el
+              checklist actual.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={keepStagesOnTypeChange}
+            >
+              Conservar checklist
+            </Button>
+            <AlertDialogAction type="button" onClick={confirmTypeChange}>
+              Usar la plantilla
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

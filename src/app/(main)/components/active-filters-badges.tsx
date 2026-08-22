@@ -16,6 +16,8 @@ interface ActiveFiltersBadgesProps {
   operatorFilter: string
   countryFilter: string
   languageFilter: string
+  productTypeFilter: string
+  productTypeName?: string
   activeFilterCount: number
   onRemoveFilter: (filter: FilterType) => void
   onClearAll: () => void
@@ -29,6 +31,8 @@ export const ActiveFiltersBadges = memo(function ActiveFiltersBadges({
   operatorFilter,
   countryFilter,
   languageFilter,
+  productTypeFilter,
+  productTypeName,
   activeFilterCount,
   onRemoveFilter,
   onClearAll,
@@ -123,6 +127,18 @@ export const ActiveFiltersBadges = memo(function ActiveFiltersBadges({
             onClick={() => onRemoveFilter('language')}
             className="ml-1 p-0.5"
             aria-label="Quitar filtro de idioma"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </Badge>
+      )}
+      {productTypeFilter !== 'all' && (
+        <Badge>
+          Tipo: {productTypeName ?? productTypeFilter}
+          <button
+            onClick={() => onRemoveFilter('productType')}
+            className="ml-1 p-0.5"
+            aria-label="Quitar filtro de tipo de producto"
           >
             <X className="h-3 w-3" />
           </button>

@@ -47,6 +47,7 @@ import {
   Clock,
   Copy,
   Edit,
+  Layers,
   FilePlus,
   Trash2,
 } from 'lucide-react'
@@ -66,6 +67,7 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { usePermissionChecks } from '@/lib/rbac/hooks'
 import { useDeleteProduct, useUpdateProduct } from '@/hooks/queries'
 import { ProductHistory } from './product-history'
+import { ProductStagesChecklist } from './product-stages-checklist'
 
 /**
  * Validate URL to prevent XSS and injection attacks
@@ -506,6 +508,11 @@ export function ProductDetailModal({
                       label="Idioma"
                       value={getLanguageName(product.language)}
                     />
+                    <InfoItem
+                      icon={Layers}
+                      label="Tipo de producto"
+                      value={product.productType?.name}
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <InfoItem
@@ -530,6 +537,19 @@ export function ProductDetailModal({
             <motion.div variants={itemVariants}>
               <Separator className="bg-black" style={{ height: '2px' }} />
             </motion.div>
+
+            {product.stages && product.stages.length > 0 && (
+              <>
+                <motion.div variants={itemVariants}>
+                  <InfoSection title="Etapas">
+                    <ProductStagesChecklist product={product} />
+                  </InfoSection>
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <Separator className="bg-black" style={{ height: '2px' }} />
+                </motion.div>
+              </>
+            )}
 
             <ProductMilestonesList milestones={product.milestones} />
 

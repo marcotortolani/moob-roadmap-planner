@@ -17,6 +17,12 @@ interface ProductUrlsSectionProps {
   customUrlFields: UseFieldArrayReturn<ProductFormData, 'customUrls'>['fields']
   onAppendCustomUrl: () => void
   onRemoveCustomUrl: (index: number) => void
+  /**
+   * Campos de URL que aplican al tipo de producto elegido (`urlFields`).
+   * `null` = producto sin tipo (legacy): se muestran todos, como siempre.
+   * `vercelDemoUrl` y las URLs personalizadas se muestran siempre.
+   */
+  visibleUrlFields?: string[] | null
 }
 
 export function ProductUrlsSection({
@@ -24,10 +30,15 @@ export function ProductUrlsSection({
   customUrlFields,
   onAppendCustomUrl,
   onRemoveCustomUrl,
+  visibleUrlFields = null,
 }: ProductUrlsSectionProps) {
+  const showField = (fieldName: string) =>
+    visibleUrlFields === null || visibleUrlFields.includes(fieldName)
+
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-medium">URLs y Configuración</h3>
+      {showField('productiveUrl') && (
       <FormField
         control={control}
         name="productiveUrl"
@@ -46,6 +57,7 @@ export function ProductUrlsSection({
           </FormItem>
         )}
       />
+      )}
       <FormField
         control={control}
         name="vercelDemoUrl"
@@ -64,6 +76,7 @@ export function ProductUrlsSection({
           </FormItem>
         )}
       />
+      {showField('wpContentProdUrl') && (
       <FormField
         control={control}
         name="wpContentProdUrl"
@@ -82,6 +95,8 @@ export function ProductUrlsSection({
           </FormItem>
         )}
       />
+      )}
+      {showField('chatbotUrl') && (
       <FormField
         control={control}
         name="chatbotUrl"
@@ -100,6 +115,7 @@ export function ProductUrlsSection({
           </FormItem>
         )}
       />
+      )}
       <Separator className="bg-black my-4" style={{ height: '2px' }} />
       <h4 className="text-md font-medium">URLs Personalizadas</h4>
       {customUrlFields.map((item, index) => (

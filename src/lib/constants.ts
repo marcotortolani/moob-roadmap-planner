@@ -27,6 +27,20 @@ export const MILESTONE_STATUS_OPTIONS = [
   { value: 'COMPLETED', label: 'Completado' },
 ] as const
 
+/**
+ * Campos de URL que un tipo de producto puede activar (`url_fields`).
+ *
+ * `vercelDemoUrl` y las URLs personalizadas quedan fuera a propósito: se
+ * muestran siempre, sin depender del tipo de producto.
+ */
+export const PRODUCT_URL_FIELDS = [
+  { value: 'productiveUrl', label: 'URL Productiva' },
+  { value: 'wpContentProdUrl', label: 'URL Content Prod (WordPress)' },
+  { value: 'chatbotUrl', label: 'URL Chatbot' },
+] as const
+
+export type ProductUrlField = (typeof PRODUCT_URL_FIELDS)[number]['value']
+
 export const DEFAULT_COLORS = [
   '#778899', // Slate Blue (Primary)
   '#90EE90', // Soft Green (Accent)

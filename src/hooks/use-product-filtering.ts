@@ -11,6 +11,7 @@ export type FilterType =
   | 'operator'
   | 'country'
   | 'language'
+  | 'productType'
   | 'year'
   | 'quarter'
 
@@ -33,6 +34,7 @@ export function useProductFiltering() {
   const [operatorFilter, setOperatorFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
   const [languageFilter, setLanguageFilter] = useState('all')
+  const [productTypeFilter, setProductTypeFilter] = useState('all')
   const [yearFilter, setYearFilter] = useState<number | 'all'>(
     new Date().getFullYear(),
   )
@@ -42,14 +44,22 @@ export function useProductFiltering() {
   const [sortOption, setSortOption] = useState<SortOption>('date-asc')
 
   // Extract unique values for filters
-  const { uniqueOperators, uniqueCountries, uniqueYears } =
+  const { uniqueOperators, uniqueCountries, uniqueYears, uniqueProductTypes } =
     useMemo(() => {
       const operators = new Set<string>()
       const countries = new Set<string>()
+      // Tipos presentes en los productos: id → nombre (para el select).
+      const productTypes = new Map<string, string>()
 
       products.forEach((p) => {
         operators.add(p.operator.trim())
         countries.add(p.country.trim())
+        if (p.productTypeId) {
+          productTypes.set(
+            p.productTypeId,
+            p.productType?.name ?? 'Sin nombre',
+          )
+        }
       })
 
       const startYear = 2025
@@ -64,6 +74,10 @@ export function useProductFiltering() {
         uniqueOperators: Array.from(operators).sort(),
         uniqueCountries: Array.from(countries).sort(),
         uniqueYears: years,
+        uniqueProductTypes: Array.from(productTypes, ([id, name]) => ({
+          id,
+          name,
+        })).sort((a, b) => a.name.localeCompare(b.name)),
       }
     }, [products])
 
@@ -92,6 +106,9 @@ export function useProductFiltering() {
         languageFilter === 'all' ||
         p.language.trim().toLowerCase() === languageFilter.trim().toLowerCase()
 
+      const productTypeMatch =
+        productTypeFilter === 'all' || p.productTypeId === productTypeFilter
+
       const dateMatch = () => {
         if (yearFilter === 'all') return true
         const productStartYear = getYear(p.startDate)
@@ -119,6 +136,7 @@ export function useProductFiltering() {
         operatorMatch &&
         countryMatch &&
         languageMatch &&
+        productTypeMatch &&
         dateMatch()
       )
     })
@@ -147,6 +165,7 @@ export function useProductFiltering() {
     operatorFilter,
     countryFilter,
     languageFilter,
+    productTypeFilter,
     yearFilter,
     quarterFilter,
     sortOption,
@@ -154,7 +173,13 @@ export function useProductFiltering() {
 
   // Calculate active filter count
   const activeFilterCount =
-    [statusFilter, operatorFilter, countryFilter, languageFilter].filter(
+    [
+      statusFilter,
+      operatorFilter,
+      countryFilter,
+      languageFilter,
+      productTypeFilter,
+    ].filter(
       (f) => f !== 'all',
     ).length +
     (searchTerm ? 1 : 0) +
@@ -168,6 +193,7 @@ export function useProductFiltering() {
     setOperatorFilter('all')
     setCountryFilter('all')
     setLanguageFilter('all')
+    setProductTypeFilter('all')
     setYearFilter(new Date().getFullYear())
     setQuarterFilter(getQuarter(new Date()))
     setSortOption('date-asc')
@@ -190,6 +216,9 @@ export function useProductFiltering() {
         break
       case 'language':
         setLanguageFilter('all')
+        break
+      case 'productType':
+        setProductTypeFilter('all')
         break
       case 'year':
         setYearFilter('all')
@@ -215,6 +244,7 @@ export function useProductFiltering() {
     operatorFilter,
     countryFilter,
     languageFilter,
+    productTypeFilter,
     yearFilter,
     quarterFilter,
     sortOption,
@@ -223,6 +253,7 @@ export function useProductFiltering() {
     uniqueOperators,
     uniqueCountries,
     uniqueYears,
+    uniqueProductTypes,
 
     // Filter count
     activeFilterCount,
@@ -233,6 +264,7 @@ export function useProductFiltering() {
     setOperatorFilter,
     setCountryFilter,
     setLanguageFilter,
+    setProductTypeFilter,
     setYearFilter,
     setQuarterFilter,
     setSortOption,

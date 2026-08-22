@@ -56,6 +56,7 @@ import {
 } from './ui/sheet'
 import ProductForm from './product-form'
 import { ProductDetailModal } from './product-detail-modal'
+import { StageProgressBar } from './product-stages-checklist'
 
 // Memoized InfoLine component
 const InfoLine = memo(function InfoLine({
@@ -317,6 +318,9 @@ export const ProductCard = memo(function ProductCard({
                 />
                 <InfoLine icon={Globe} text={languageName} />
               </div>
+
+              {/* Progreso del checklist de etapas (discreto) */}
+              <StageProgressBar stages={product.stages} compact />
             </CardContent>
           </button>
         </Card>

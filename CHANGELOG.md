@@ -6,6 +6,25 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.11.0] - 2026-08-22
+
+### Added
+
+- **UI de tipos de producto — Fase 2 del plan de mejoras v1.0** — El formulario de producto incorpora selector de tipo (`use-product-types`): al crear, elegir tipo precarga el checklist desde las plantillas (`stage_templates`), editable antes de guardar; al editar, el tipo puede cambiarse sin pisar el checklist existente. Los campos de URL se muestran condicionados por el `url_fields` del tipo (productos legacy sin tipo ven todos, como antes).
+- **Editor de checklist de etapas** — Sección nueva en el form (`product-stages-section.tsx`): agregar, renombrar, eliminar y reordenar etapas, con responsable por etapa (usuario de la app vía combobox `useAppUsers`, o texto libre para externos).
+- **Checklist en el detalle + progreso en cards** — Sección "Etapas" en el modal de detalle (`product-stages-checklist.tsx`) con checkbox por etapa, quién/cuándo la completó, y prompt de confirmación para pasar el producto a `DEMO_OK` al completar la última. Barra de progreso compacta ("X de N etapas") en `product-card.tsx`. Marcar/desmarcar usa mutación optimista con rollback (`useToggleProductStage`).
+- **Administración de tipos (solo ADMIN)** — Modal `product-types-admin-modal.tsx` (accesible desde la barra de herramientas y el ToolsSheet mobile): CRUD de tipos, campos de URL activables y plantilla de etapas. Los tipos de sistema no se pueden borrar (deshabilitado en UI y bloqueado por RLS).
+- **Filtro "Tipo"** en la home: desktop inline, sheet mobile y badge dismissible, igual que los filtros existentes.
+- **Reemplazo atómico de etapas** — `sql/migrations/002-replace-product-children-stages.sql` extiende la RPC `replace_product_children` con `p_stages` (4to parámetro, default `NULL`, retrocompatible con el código deployado): el checklist se reemplaza en la misma transacción que milestones y custom URLs, preservando el avance (`completed`/`completed_at`/`completed_by_id`) de las etapas que persisten vía snapshot por id. Mantiene el chequeo ADMIN/USER del SECURITY DEFINER y los REVOKE a `anon`.
+- Lógica pura de etapas en `src/lib/stages.ts` (`getStageProgress`, `templateToStageForm`, `buildStageRows`, etc.) con 20 tests (111 en total).
+
+### Notes
+
+- El código nuevo de datos usa `src/lib/supabase/untyped-client.ts` (cliente sin genéricos): los tipos manuales de `database.types.ts` colapsan la inferencia de supabase-js a `never` (origen de parte de los 133 errores baseline de typecheck). Revertir cuando se regeneren los tipos desde Supabase.
+- Migraciones 001 y 002 pendientes de aplicar en Supabase (las aplica el orquestador/humano vía psql).
+
+---
+
 ## [0.10.0] - 2026-08-22
 
 ### Added

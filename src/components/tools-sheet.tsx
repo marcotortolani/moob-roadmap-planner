@@ -3,7 +3,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Wrench, Download, Bookmark, CheckSquare, X } from 'lucide-react'
+import { Wrench, Download, Layers, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -36,6 +36,10 @@ interface ToolsSheetProps {
   // Selection mode props
   selectionMode: boolean
   onToggleSelectionMode: () => void
+
+  // Fase 2: administración de tipos de producto (solo ADMIN)
+  canManageProductTypes?: boolean
+  onManageProductTypes?: () => void
 }
 
 /**
@@ -54,6 +58,8 @@ export function ToolsSheet({
   onDeleteFilter,
   selectionMode,
   onToggleSelectionMode,
+  canManageProductTypes = false,
+  onManageProductTypes,
 }: ToolsSheetProps) {
   const [open, setOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -196,6 +202,31 @@ export function ToolsSheet({
                 onCheckedChange={handleToggleSelection}
               />
             </div>
+
+            {canManageProductTypes && onManageProductTypes && (
+              <>
+                <Separator />
+
+                <h4 className="text-lg font-semibold">Tipos de producto</h4>
+
+                <div className="text-sm text-muted-foreground -mt-2">
+                  Administrá los tipos de producto y sus plantillas de etapas
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="default"
+                  className="w-full"
+                  onClick={() => {
+                    onManageProductTypes()
+                    setOpen(false)
+                  }}
+                >
+                  <Layers className="mr-2 h-4 w-4" />
+                  Gestionar tipos
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </SheetContent>

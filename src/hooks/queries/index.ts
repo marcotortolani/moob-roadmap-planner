@@ -13,7 +13,31 @@ export {
   useDeleteProduct,
   productKeys,
   type ProductFilters,
+  type ProductStageInput,
+  type CreateProductInput,
+  type UpdateProductInput,
 } from './use-products'
+
+// Product Types (tipos de producto + plantillas de etapas)
+export {
+  useProductTypes,
+  useCreateProductType,
+  useUpdateProductType,
+  useDeleteProductType,
+  productTypeKeys,
+  type ProductTypeInput,
+  type StageTemplateInput,
+} from './use-product-types'
+
+// Product Stages (checklist)
+export {
+  useToggleProductStage,
+  type ToggleStageInput,
+  type ToggleStageResult,
+} from './use-product-stages'
+
+// Users (selector de responsables)
+export { useAppUsers, userKeys, type AppUserOption } from './use-users'
 
 // Holidays
 export {
