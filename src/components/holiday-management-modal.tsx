@@ -314,6 +314,7 @@ export function HolidayManagementModal({
                               size="icon"
                               onClick={() => handleEdit(holiday)}
                               className="rounded-sm"
+                              aria-label={`Editar feriado ${holiday.name}`}
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
@@ -324,6 +325,7 @@ export function HolidayManagementModal({
                               size="icon"
                               onClick={() => handleDelete(holiday.id)}
                               className="text-destructive hover:bg-destructive hover:text-destructive-foreground rounded-sm"
+                              aria-label={`Eliminar feriado ${holiday.name}`}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
