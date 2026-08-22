@@ -6,6 +6,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [1.0.0] - 2026-08-22
+
+### Added
+
+- **Instructivo de uso (`Instructivo-Roadmap-Planner.pdf`) — Fase 5 del plan de mejoras, cierre de la v1.0** — Guía de 9 páginas en español para usuarios internos: ingreso y roles, crear productos por tipo, checklist de etapas y seguimiento, vistas y filtros, export a Excel/CSV y calendario a PDF, mails automáticos por grupos, y administración (tipos, mailing, usuarios). Cada sección está pensada como capítulo del futuro video. Todos los textos de botones y menús están verificados contra la UI real. Fuente en `docs/guia-uso/instructivo.md` (local); PDF generado con Chrome headless.
+
+### Notes
+
+- Con esta versión queda implementado el plan completo de `PLAN-MEJORAS-2026.md` (Fases 1-5).
+- Pendientes operativos para activar todo en producción: aplicar `sql/migrations/001..003` en Supabase, verificar env vars de SendGrid en Vercel (`SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_REPLY_TO`) y cargar miembros en los grupos de mailing desde la UI de ADMIN.
+
+---
+
 ## [0.13.0] - 2026-08-22
 
 ### Added
