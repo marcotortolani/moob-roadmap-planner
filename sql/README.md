@@ -50,6 +50,8 @@ base de Supabase (no desde la app).
 | Orden | Script | Cubre | Estado |
 | --- | --- | --- | --- |
 | 1 | [`migrations/001-product-types-and-stages.sql`](migrations/001-product-types-and-stages.sql) | Fase 1: tablas `product_types`, `stage_templates`, `product_stages`; columna `products.product_type_id`; seed de los dos tipos de sistema; backfill de productos existentes; RLS e índices | Pendiente de aplicar |
+| 2 | [`migrations/002-replace-product-children-stages.sql`](migrations/002-replace-product-children-stages.sql) | Fase 2: `replace_product_children` acepta `p_stages` (4to parámetro) y reemplaza el checklist en la misma transacción que milestones y custom URLs, preservando el avance por snapshot de id | Pendiente de aplicar |
+| 3 | [`migrations/003-mailing.sql`](migrations/003-mailing.sql) | Fase 3: tablas `mail_groups`, `mail_group_members`, `mail_rules`, `mail_log`; seed de los grupos Producto / Comercial / IT con sus reglas por defecto; RLS e índices | Pendiente de aplicar |
 
 ### Qué cambia y por qué importa
 
@@ -73,11 +75,30 @@ base de Supabase (no desde la app).
   UI, los tipos y los mappers en esta fase; el `DROP COLUMN` queda para una
   migración posterior, por si hay que recuperar datos.
 
+- **Mailing por grupos (003)**: una **regla** dice "cuando pasa EVENTO, avisar
+  al GRUPO". Eventos: `STAGE_COMPLETED`, `ALL_STAGES_COMPLETED`,
+  `READY_FOR_PRODUCTION` y `PRODUCT_LIVE` (este último queda reservado: hoy
+  sigue por su flujo propio, `send-product-live`). Una regla con
+  `product_type_id` NULL aplica a productos de cualquier tipo.
+- **Miembros de grupo**: o un usuario de la app (`user_id`) o un mail externo
+  (`email` + `name`). El CHECK obliga a que haya al menos uno de los dos, y los
+  índices únicos parciales evitan cargar dos veces a la misma persona en un
+  grupo (el mail se compara en minúsculas).
+- **Seed de mailing**: los tres grupos de sistema (Producto, Comercial, IT)
+  nacen **sin miembros**. Hasta que un ADMIN cargue destinatarios, los eventos
+  son un no-op silencioso: la app no falla por no tener el mailing configurado.
+- **`mail_log`**: solo lo lee un ADMIN y **no tiene policies de escritura**. Lo
+  escribe únicamente el endpoint del server con el service role (que bypassa
+  RLS), así ningún cliente puede falsificar auditoría.
+
 ### Verificación tras aplicar
 
-El script termina con `SELECT`s de verificación: tipos con su cantidad de etapas
-de plantilla, productos sin tipo (debe dar 0), productos sin etapas (debe dar 0)
-y estado de RLS en las tres tablas nuevas.
+Cada script termina con `SELECT`s de verificación. El 001: tipos con su cantidad
+de etapas de plantilla, productos sin tipo (debe dar 0), productos sin etapas
+(debe dar 0) y estado de RLS en las tres tablas nuevas. El 003: grupos con su
+cantidad de miembros, las 3 reglas por defecto (todas `enabled`, sin tipo), RLS
+activa en las cuatro tablas nuevas y las policies de `mail_log` (solo una, de
+`SELECT`).
 
 ## Chequeos manuales pendientes en Supabase
 

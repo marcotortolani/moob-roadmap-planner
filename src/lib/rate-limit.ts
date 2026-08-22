@@ -103,4 +103,10 @@ export const RATE_LIMITS = {
   userDelete: { limit: 10, windowMs: 60 * 60 * 1000 },
   /** Email send: 10 per hour per IP */
   emailSend: { limit: 10, windowMs: 60 * 60 * 1000 },
+  /**
+   * Mailing por evento (Fase 3): 60 por hora por usuario.
+   * Más alto que `emailSend` porque se dispara al marcar cada etapa del
+   * checklist, pero acotado para que nadie use la app como relay de spam.
+   */
+  mailEvent: { limit: 60, windowMs: 60 * 60 * 1000 },
 } as const

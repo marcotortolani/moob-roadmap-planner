@@ -3,7 +3,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Wrench, Download, Layers, X } from 'lucide-react'
+import { Wrench, Download, Layers, Mail, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -40,6 +40,10 @@ interface ToolsSheetProps {
   // Fase 2: administración de tipos de producto (solo ADMIN)
   canManageProductTypes?: boolean
   onManageProductTypes?: () => void
+
+  // Fase 3: administración de grupos de mailing (solo ADMIN)
+  canManageMailGroups?: boolean
+  onManageMailGroups?: () => void
 }
 
 /**
@@ -60,6 +64,8 @@ export function ToolsSheet({
   onToggleSelectionMode,
   canManageProductTypes = false,
   onManageProductTypes,
+  canManageMailGroups = false,
+  onManageMailGroups,
 }: ToolsSheetProps) {
   const [open, setOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -224,6 +230,32 @@ export function ToolsSheet({
                 >
                   <Layers className="mr-2 h-4 w-4" />
                   Gestionar tipos
+                </Button>
+              </>
+            )}
+
+            {canManageMailGroups && onManageMailGroups && (
+              <>
+                <Separator />
+
+                <h4 className="text-lg font-semibold">Grupos de mailing</h4>
+
+                <div className="text-sm text-muted-foreground -mt-2">
+                  Configurá quién recibe los avisos de etapas y de pase a
+                  producción
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="default"
+                  className="w-full"
+                  onClick={() => {
+                    onManageMailGroups()
+                    setOpen(false)
+                  }}
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Gestionar mailing
                 </Button>
               </>
             )}

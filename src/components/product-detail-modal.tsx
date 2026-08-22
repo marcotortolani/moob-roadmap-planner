@@ -68,6 +68,7 @@ import { usePermissionChecks } from '@/lib/rbac/hooks'
 import { useDeleteProduct, useUpdateProduct } from '@/hooks/queries'
 import { ProductHistory } from './product-history'
 import { ProductStagesChecklist } from './product-stages-checklist'
+import { RequestProductionButton } from './request-production-button'
 
 /**
  * Validate URL to prevent XSS and injection attacks
@@ -538,18 +539,24 @@ export function ProductDetailModal({
               <Separator className="bg-black" style={{ height: '2px' }} />
             </motion.div>
 
-            {product.stages && product.stages.length > 0 && (
-              <>
-                <motion.div variants={itemVariants}>
-                  <InfoSection title="Etapas">
-                    <ProductStagesChecklist product={product} />
-                  </InfoSection>
-                </motion.div>
-                <motion.div variants={itemVariants}>
-                  <Separator className="bg-black" style={{ height: '2px' }} />
-                </motion.div>
-              </>
-            )}
+            <motion.div variants={itemVariants}>
+              <InfoSection title="Etapas">
+                {product.stages && product.stages.length > 0 ? (
+                  <ProductStagesChecklist product={product} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Este producto no tiene checklist de etapas.
+                  </p>
+                )}
+                {/* Fase 3: pedido formal de pase a PROD (mail al grupo de IT). */}
+                <div className="mt-4">
+                  <RequestProductionButton product={product} />
+                </div>
+              </InfoSection>
+            </motion.div>
+            <motion.div variants={itemVariants}>
+              <Separator className="bg-black" style={{ height: '2px' }} />
+            </motion.div>
 
             <ProductMilestonesList milestones={product.milestones} />
 

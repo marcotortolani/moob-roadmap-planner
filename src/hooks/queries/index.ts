@@ -36,6 +36,26 @@ export {
   type ToggleStageResult,
 } from './use-product-stages'
 
+// Mailing (Fase 3: grupos, reglas e historial de envíos — solo ADMIN)
+export {
+  useMailGroups,
+  useMailRules,
+  useMailLog,
+  useCreateMailGroup,
+  useUpdateMailGroup,
+  useDeleteMailGroup,
+  useAddMailGroupMember,
+  useRemoveMailGroupMember,
+  useCreateMailRule,
+  useSetMailRuleEnabled,
+  useDeleteMailRule,
+  mailKeys,
+  type MailGroupWithMembers,
+  type MailGroupPayload,
+  type MailRulePayload,
+  type AddMailGroupMemberPayload,
+} from './use-mail-admin'
+
 // Users (selector de responsables)
 export { useAppUsers, userKeys, type AppUserOption } from './use-users'
 

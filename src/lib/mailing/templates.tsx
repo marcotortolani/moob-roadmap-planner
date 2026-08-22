@@ -1,0 +1,307 @@
+/**
+ * Templates de los mails por evento (Fase 3).
+ *
+ * Reutilizan `EmailLayout` (el mismo header/footer que los mails de invitación
+ * y de producto LIVE). Todo el texto va en español.
+ *
+ * Reglas de contenido (los grupos pueden tener miembros externos):
+ *   - Nunca se incluyen ids internos, tokens ni enlaces con credenciales.
+ *   - Los enlaces a la app se marcan como "requiere cuenta"; hoy no se manda
+ *     ninguno, solo URLs públicas del producto.
+ */
+
+import { Hr, Text } from '@react-email/components'
+import * as React from 'react'
+import { EmailLayout } from '../resend/templates/components/email-layout'
+
+/** Datos del producto que se muestran en el cuerpo del mail. */
+export interface EventEmailProduct {
+  name: string
+  operator: string
+  country: string
+  language: string
+  productiveUrl?: string | null
+  wpContentProdUrl?: string | null
+  chatbotUrl?: string | null
+}
+
+interface BaseProps {
+  product: EventEmailProduct
+  recipientName: string
+}
+
+function ProductDetails({ product }: { product: EventEmailProduct }) {
+  return (
+    <div style={detailsBox}>
+      <Text style={detailsTitle}>Producto</Text>
+      <table style={table}>
+        <tbody>
+          <tr>
+            <td style={labelCell}>Nombre:</td>
+            <td style={valueCell}>{product.name}</td>
+          </tr>
+          <tr>
+            <td style={labelCell}>Operador:</td>
+            <td style={valueCell}>{product.operator}</td>
+          </tr>
+          <tr>
+            <td style={labelCell}>País:</td>
+            <td style={valueCell}>{product.country}</td>
+          </tr>
+          <tr>
+            <td style={labelCell}>Idioma:</td>
+            <td style={valueCell}>{product.language}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function ProductUrls({ product }: { product: EventEmailProduct }) {
+  const urls: Array<[string, string]> = []
+  if (product.productiveUrl) urls.push(['URL productiva', product.productiveUrl])
+  if (product.wpContentProdUrl)
+    urls.push(['URL de contenido', product.wpContentProdUrl])
+  if (product.chatbotUrl) urls.push(['URL de chatbot', product.chatbotUrl])
+
+  if (urls.length === 0) {
+    return <Text style={mutedText}>Todavía no hay URLs cargadas.</Text>
+  }
+
+  return (
+    <div style={detailsBox}>
+      <Text style={detailsTitle}>URLs</Text>
+      <table style={table}>
+        <tbody>
+          {urls.map(([label, url]) => (
+            <tr key={label}>
+              <td style={labelCell}>{label}:</td>
+              <td style={valueCell}>
+                <a href={url} style={link}>
+                  {url}
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ────────────────────────────────────────────────────────────
+// STAGE_COMPLETED
+// ────────────────────────────────────────────────────────────
+
+export interface StageCompletedEmailProps extends BaseProps {
+  stageName: string
+  completedByName?: string | null
+  /** Etapas que siguen pendientes, en orden. */
+  pendingStages: string[]
+}
+
+export const StageCompletedEmail: React.FC<StageCompletedEmailProps> = ({
+  product,
+  recipientName,
+  stageName,
+  completedByName,
+  pendingStages,
+}) => (
+  <EmailLayout
+    preview={`${product.name}: se completó la etapa "${stageName}"`}
+    heading="✅ Etapa completada"
+  >
+    <Text style={text}>Hola {recipientName},</Text>
+
+    <Text style={text}>
+      Se completó la etapa <strong>{stageName}</strong> del producto{' '}
+      <strong>{product.name}</strong>
+      {completedByName ? (
+        <>
+          , marcada por <strong>{completedByName}</strong>
+        </>
+      ) : null}
+      .
+    </Text>
+
+    <ProductDetails product={product} />
+
+    <Hr style={hr} />
+
+    <Text style={detailsTitle}>
+      {pendingStages.length === 0
+        ? 'No quedan etapas pendientes.'
+        : `Etapas pendientes (${pendingStages.length})`}
+    </Text>
+    {pendingStages.length > 0 && (
+      <ul style={list}>
+        {pendingStages.map((name) => (
+          <li key={name} style={listItem}>
+            {name}
+          </li>
+        ))}
+      </ul>
+    )}
+  </EmailLayout>
+)
+
+// ────────────────────────────────────────────────────────────
+// ALL_STAGES_COMPLETED
+// ────────────────────────────────────────────────────────────
+
+export interface AllStagesCompletedEmailProps extends BaseProps {
+  completedByName?: string | null
+  /** Total de etapas del checklist. */
+  totalStages: number
+}
+
+export const AllStagesCompletedEmail: React.FC<
+  AllStagesCompletedEmailProps
+> = ({ product, recipientName, completedByName, totalStages }) => (
+  <EmailLayout
+    preview={`${product.name} terminó su checklist y está listo para producción`}
+    heading="🎉 Producto terminado"
+  >
+    <Text style={text}>Hola {recipientName},</Text>
+
+    <Text style={text}>
+      El producto <strong>{product.name}</strong> completó las {totalStages}{' '}
+      etapas de su checklist
+      {completedByName ? (
+        <>
+          {' '}
+          (última etapa marcada por <strong>{completedByName}</strong>)
+        </>
+      ) : null}
+      . Ya está listo para pasar a producción.
+    </Text>
+
+    <ProductDetails product={product} />
+
+    <Hr style={hr} />
+
+    <ProductUrls product={product} />
+  </EmailLayout>
+)
+
+// ────────────────────────────────────────────────────────────
+// READY_FOR_PRODUCTION
+// ────────────────────────────────────────────────────────────
+
+export interface ReadyForProductionEmailProps extends BaseProps {
+  requestedByName: string
+  comment?: string | null
+}
+
+export const ReadyForProductionEmail: React.FC<
+  ReadyForProductionEmailProps
+> = ({ product, recipientName, requestedByName, comment }) => (
+  <EmailLayout
+    preview={`Pedido de pase a producción: ${product.name}`}
+    heading="🚦 Pedido de pase a producción"
+  >
+    <Text style={text}>Hola {recipientName},</Text>
+
+    <Text style={text}>
+      <strong>{requestedByName}</strong> solicita el pase a producción del
+      producto <strong>{product.name}</strong>.
+    </Text>
+
+    <ProductDetails product={product} />
+
+    <Hr style={hr} />
+
+    <ProductUrls product={product} />
+
+    {comment ? (
+      <>
+        <Hr style={hr} />
+        <Text style={detailsTitle}>Comentario de quien lo solicita</Text>
+        <Text style={quote}>{comment}</Text>
+      </>
+    ) : null}
+  </EmailLayout>
+)
+
+// ────────────────────────────────────────────────────────────
+// Estilos (mismo criterio inline que el resto de los templates)
+// ────────────────────────────────────────────────────────────
+
+const text: React.CSSProperties = {
+  fontSize: '16px',
+  lineHeight: '26px',
+  color: '#333333',
+  margin: '0 0 16px',
+}
+
+const mutedText: React.CSSProperties = {
+  ...text,
+  color: '#666666',
+  fontSize: '14px',
+}
+
+const detailsBox: React.CSSProperties = {
+  backgroundColor: '#f6f9fc',
+  border: '1px solid #e6ebf1',
+  borderRadius: '4px',
+  padding: '16px',
+  margin: '0 0 16px',
+}
+
+const detailsTitle: React.CSSProperties = {
+  fontSize: '14px',
+  fontWeight: 700,
+  color: '#333333',
+  margin: '0 0 8px',
+  textTransform: 'uppercase',
+}
+
+const table: React.CSSProperties = {
+  width: '100%',
+  borderCollapse: 'collapse',
+}
+
+const labelCell: React.CSSProperties = {
+  fontSize: '14px',
+  color: '#666666',
+  padding: '4px 8px 4px 0',
+  verticalAlign: 'top',
+  whiteSpace: 'nowrap',
+}
+
+const valueCell: React.CSSProperties = {
+  fontSize: '14px',
+  color: '#333333',
+  padding: '4px 0',
+  wordBreak: 'break-all',
+}
+
+const link: React.CSSProperties = {
+  color: '#556677',
+  textDecoration: 'underline',
+}
+
+const hr: React.CSSProperties = {
+  borderColor: '#e6ebf1',
+  margin: '20px 0',
+}
+
+const list: React.CSSProperties = {
+  margin: '0 0 16px',
+  paddingLeft: '20px',
+  color: '#333333',
+  fontSize: '14px',
+  lineHeight: '24px',
+}
+
+const listItem: React.CSSProperties = {
+  margin: '0 0 4px',
+}
+
+const quote: React.CSSProperties = {
+  ...text,
+  fontStyle: 'italic',
+  borderLeft: '3px solid #e6ebf1',
+  paddingLeft: '12px',
+}

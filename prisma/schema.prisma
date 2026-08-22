@@ -70,6 +70,10 @@ model User {
   stagesCompleted     ProductStage[]   @relation("ProductStageCompleter")
   stagesResponsible   ProductStage[]   @relation("ProductStageResponsible")
 
+  // Fase 3 — mailing
+  mailGroupMemberships MailGroupMember[] @relation("MailGroupMemberUser")
+  mailLogsTriggered    MailLog[]         @relation("MailLogTriggerer")
+
   @@index([email])
   @@index([role])
   @@index([authUserId])
@@ -123,6 +127,7 @@ model Product {
   customUrls CustomUrl[]
   history    ProductHistory[]
   stages     ProductStage[]
+  mailLogs   MailLog[]
 
   // Tipo de producto (define plantilla de etapas y campos de URL aplicables).
   // Opcional: los productos legacy se backfillean a "Portal de contenido".
@@ -316,4 +321,110 @@ model ProductName {
 
   @@index([normalizedName])
   @@map("product_names")
+}
+
+// ============ FASE 3 — MAILING POR GRUPOS Y EVENTOS ============
+//
+// Espejo de la migración `sql/migrations/003-mailing.sql`. En la base, `event`
+// y `status` son columnas `text` con CHECK (no enums de Postgres), así que acá
+// se modelan como String para que el schema refleje la DB real.
+//
+// Eventos válidos (mail_rules.event / mail_log.event):
+//   STAGE_COMPLETED      — se completó una etapa del checklist
+//   ALL_STAGES_COMPLETED — se completó la última etapa pendiente
+//   READY_FOR_PRODUCTION — pedido formal de pase a PROD (botón explícito)
+//   PRODUCT_LIVE         — producto en producción (flujo histórico)
+
+/// Grupo de destinatarios de mailing ("Producto", "Comercial", "IT", ...).
+model MailGroup {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  /// Los grupos de sistema se editan pero no se borran.
+  isSystem Boolean @default(false) @map("is_system")
+
+  // Relations
+  members MailGroupMember[]
+  rules   MailRule[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("mail_groups")
+}
+
+/// Miembro de un grupo: usuario de la app (userId) o mail externo (email).
+/// La base exige por CHECK que al menos uno de los dos esté presente.
+model MailGroupMember {
+  id String @id @default(cuid())
+
+  group   MailGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId String    @map("group_id")
+
+  user   User?   @relation("MailGroupMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId String? @map("user_id")
+
+  /// Mail de un destinatario externo (no usuario de la app).
+  email String?
+  /// Nombre para mostrar; solo se usa en externos.
+  name  String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([groupId])
+  @@map("mail_group_members")
+}
+
+/// Regla de mailing: "cuando pasa EVENTO, avisar al GRUPO".
+model MailRule {
+  id String @id @default(cuid())
+
+  /// Ver la lista de eventos válidos arriba.
+  event String
+
+  group   MailGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId String    @map("group_id")
+
+  enabled Boolean @default(true)
+
+  /// NULL = la regla aplica a productos de cualquier tipo.
+  productTypeId String? @map("product_type_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([event, enabled])
+  @@index([groupId])
+  @@map("mail_rules")
+}
+
+/// Auditoría de envíos: quién disparó qué evento, a quiénes y con qué resultado.
+model MailLog {
+  id    String @id @default(cuid())
+  event String
+
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId String?  @map("product_id")
+
+  /// Nombre del producto al momento del envío (sobrevive al borrado).
+  productName String? @map("product_name")
+  stageName   String? @map("stage_name")
+
+  /// Array JSON de destinatarios resueltos ({ email, name }).
+  recipients Json @default("[]")
+
+  /// 'SENT' | 'ERROR' (CHECK en la base).
+  status String
+  error  String? @db.Text
+
+  triggeredBy   User?   @relation("MailLogTriggerer", fields: [triggeredById], references: [id], onDelete: SetNull)
+  triggeredById String? @map("triggered_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([productId])
+  @@map("mail_log")
 }

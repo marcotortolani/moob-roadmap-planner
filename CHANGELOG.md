@@ -6,6 +6,26 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [0.12.0] - 2026-08-22
+
+### Added
+
+- **Mailing por grupos y eventos — Fase 3 del plan de mejoras v1.0** — Nuevo modelo de datos (`sql/migrations/003-mailing.sql`): `mail_groups`, `mail_group_members` (usuarios de la app o mails externos), `mail_rules` (evento → grupo, activable y opcionalmente acotada a un tipo de producto) y `mail_log` (auditoría). Seed de los grupos de sistema Producto / Comercial / IT, sin miembros, con sus tres reglas por defecto.
+- **Motor de reglas** (`src/lib/mailing/resolve-recipients.ts`) — Lógica pura, sin I/O: matching de reglas (una regla sin `product_type_id` aplica a todos los tipos), resolución de miembros a destinatarios y dedup case-insensitive por email. 30 tests nuevos (141 en total).
+- **Endpoint `POST /api/emails/notify-event`** — Punto único de envío para `STAGE_COMPLETED`, `ALL_STAGES_COMPLETED` y `READY_FOR_PRODUCTION`. Valida sesión, rol ADMIN/USER, origen (CSRF) y rate limit (`mailEvent`: 60/h por usuario); **relee producto y etapas de la base con el service role** y verifica el evento contra el estado real antes de mandar nada. Sin reglas o sin miembros es un no-op silencioso (`{ sent: 0, skipped: true }`). Cada envío deja fila en `mail_log`.
+- **Templates SendGrid por evento** (`src/lib/mailing/templates.tsx`, `send-event-email.tsx`) — Reutilizan `EmailLayout`; texto en español; sin ids internos, tokens ni enlaces que requieran login (los grupos pueden tener miembros externos).
+- **Disparadores** — `useToggleProductStage` notifica `STAGE_COMPLETED` al completar una etapa (nunca al desmarcar) y `ALL_STAGES_COMPLETED` una sola vez, en la transición a checklist completo. Fire-and-forget: un fallo de mail nunca revierte la mutación.
+- **Botón "Solicitar pase a PROD"** (`request-production-button.tsx`) en la sección "Etapas" del detalle del producto (ADMIN/USER): mini-diálogo con comentario opcional y toast con el resultado real (enviado a N, sin destinatarios, o error).
+- **Administración de mailing (solo ADMIN)** — Modal `mail-groups-admin-modal.tsx` (barra de herramientas y ToolsSheet mobile) con tres pestañas: grupos y miembros, reglas con switch de activación, e historial de los últimos 50 envíos.
+
+### Notes
+
+- El proveedor activo de mail es **SendGrid** (`SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_REPLY_TO`); de `src/lib/resend/` solo se reutiliza `EmailLayout`.
+- El flujo de `PRODUCT_LIVE` (`send-product-live`) queda **sin cambios**; el evento existe en el enum para poder rutearlo por reglas más adelante.
+- Migraciones 001, 002 y 003 pendientes de aplicar en Supabase.
+
+---
+
 ## [0.11.0] - 2026-08-22
 
 ### Added

@@ -20,8 +20,9 @@ import { ToolsSheet } from '@/components/tools-sheet'
 import { FilterPreset, useSavedFilters } from '@/hooks/use-saved-filters'
 import { exportToExcel, exportToCSV } from '@/lib/export'
 import { Button } from '@/components/ui/button'
-import { CheckSquare, Layers, X } from 'lucide-react'
+import { CheckSquare, Layers, Mail, X } from 'lucide-react'
 import { ProductTypesAdminModal } from '@/components/product-types-admin-modal'
+import { MailGroupsAdminModal } from '@/components/mail-groups-admin-modal'
 import { useIsAdmin } from '@/lib/rbac/hooks'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Status } from '@/lib/types'
@@ -43,6 +44,7 @@ function ProductsData({ view }: { view: string }) {
   const [selectionMode, setSelectionMode] = useState(false)
   // Administración de tipos de producto (solo ADMIN)
   const [isTypesModalOpen, setIsTypesModalOpen] = useState(false)
+  const [isMailModalOpen, setIsMailModalOpen] = useState(false)
   const isAdmin = useIsAdmin()
 
   const {
@@ -340,6 +342,8 @@ function ProductsData({ view }: { view: string }) {
                     onToggleSelectionMode={toggleSelectionMode}
                     canManageProductTypes={isAdmin}
                     onManageProductTypes={() => setIsTypesModalOpen(true)}
+                    canManageMailGroups={isAdmin}
+                    onManageMailGroups={() => setIsMailModalOpen(true)}
                   />
                 </div>
 
@@ -358,6 +362,19 @@ function ProductsData({ view }: { view: string }) {
                     >
                       <Layers className="h-4 w-4" />
                       Tipos
+                    </Button>
+                  )}
+
+                  {/* Fase 3: administración de grupos de mailing (ADMIN) */}
+                  {isAdmin && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsMailModalOpen(true)}
+                      className="gap-2"
+                    >
+                      <Mail className="h-4 w-4" />
+                      Mailing
                     </Button>
                   )}
 
@@ -427,6 +444,14 @@ function ProductsData({ view }: { view: string }) {
         <ProductTypesAdminModal
           isOpen={isTypesModalOpen}
           onClose={() => setIsTypesModalOpen(false)}
+        />
+      )}
+
+      {/* Fase 3: modal de administración de mailing (solo ADMIN) */}
+      {isAdmin && (
+        <MailGroupsAdminModal
+          isOpen={isMailModalOpen}
+          onClose={() => setIsMailModalOpen(false)}
         />
       )}
 

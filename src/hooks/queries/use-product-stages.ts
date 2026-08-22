@@ -5,6 +5,8 @@ import { createUntypedClient } from '@/lib/supabase/untyped-client'
 import type { Product } from '@/lib/types'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/context/auth-context'
+import { getStageProgress } from '@/lib/stages'
+import { notifyMailEvent } from '@/lib/mailing'
 import { productKeys } from './use-products'
 
 export interface ToggleStageInput {
@@ -88,6 +90,22 @@ function applyStageToggle(
   }
 }
 
+/** Etapas del producto tal como están en el cache antes de la mutación. */
+function stagesFromCache(
+  previousLists: Array<[unknown, Product[] | undefined]>,
+  previousProduct: Product | undefined,
+  productId: string,
+): Product['stages'] {
+  if (previousProduct) return previousProduct.stages ?? []
+
+  for (const [, list] of previousLists) {
+    const found = list?.find((p) => p.id === productId)
+    if (found) return found.stages ?? []
+  }
+
+  return []
+}
+
 export function useToggleProductStage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
@@ -104,6 +122,11 @@ export function useToggleProductStage() {
       })
       const previousProduct = queryClient.getQueryData<Product>(
         productKeys.detail(input.productId),
+      )
+      const stagesBefore = stagesFromCache(
+        previousLists,
+        previousProduct,
+        input.productId,
       )
 
       const completedAt = input.completed ? new Date() : null
@@ -126,11 +149,37 @@ export function useToggleProductStage() {
         )
       }
 
-      return { previousLists, previousProduct }
+      return { previousLists, previousProduct, stagesBefore }
     },
-    onSuccess: () => {
+    onSuccess: (result, _input, context) => {
       // Sin refetchQueries: invalidate ya dispara el refetch de las activas.
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+
+      // ── FASE 3: mailing por evento (fire-and-forget) ──────────────────
+      // Solo al COMPLETAR una etapa; desmarcar no notifica a nadie.
+      if (!result.completed) return
+
+      const stagesBefore = context?.stagesBefore ?? []
+      const wasAllCompleted = getStageProgress(stagesBefore).allCompleted
+      const stagesAfter = stagesBefore.map((stage) =>
+        stage.id === result.stageId ? { ...stage, completed: true } : stage,
+      )
+      const isAllCompleted = getStageProgress(stagesAfter).allCompleted
+
+      void notifyMailEvent({
+        event: 'STAGE_COMPLETED',
+        productId: result.productId,
+        stageId: result.stageId,
+      })
+
+      // "Esta era la última pendiente": se manda una sola vez, en la
+      // transición. Si ya estaba todo completo, no se repite.
+      if (isAllCompleted && !wasAllCompleted) {
+        void notifyMailEvent({
+          event: 'ALL_STAGES_COMPLETED',
+          productId: result.productId,
+        })
+      }
     },
     onError: (error: Error, input, context) => {
       if (context?.previousLists) {

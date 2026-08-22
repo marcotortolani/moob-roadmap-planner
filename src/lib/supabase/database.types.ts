@@ -323,6 +323,131 @@ export interface Database {
           created_at?: string
         }
       }
+      // ── Fase 3: mailing por grupos y eventos ──────────────────────────
+      // Documentación de `sql/migrations/003-mailing.sql`. El código de la app
+      // accede a estas tablas con `createUntypedClient()`.
+      mail_groups: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          is_system: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          is_system?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          is_system?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      mail_group_members: {
+        Row: {
+          id: string
+          group_id: string
+          user_id: string | null
+          email: string | null
+          name: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          group_id: string
+          user_id?: string | null
+          email?: string | null
+          name?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          group_id?: string
+          user_id?: string | null
+          email?: string | null
+          name?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      mail_rules: {
+        Row: {
+          id: string
+          event: string
+          group_id: string
+          enabled: boolean
+          product_type_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          event: string
+          group_id: string
+          enabled?: boolean
+          product_type_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          event?: string
+          group_id?: string
+          enabled?: boolean
+          product_type_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      mail_log: {
+        Row: {
+          id: string
+          event: string
+          product_id: string | null
+          product_name: string | null
+          stage_name: string | null
+          recipients: Json
+          status: string
+          error: string | null
+          triggered_by_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          event: string
+          product_id?: string | null
+          product_name?: string | null
+          stage_name?: string | null
+          recipients?: Json
+          status: string
+          error?: string | null
+          triggered_by_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          event?: string
+          product_id?: string | null
+          product_name?: string | null
+          stage_name?: string | null
+          recipients?: Json
+          status?: string
+          error?: string | null
+          triggered_by_id?: string | null
+          created_at?: string
+        }
+      }
     }
     Views: {
       [_ in never]: never
