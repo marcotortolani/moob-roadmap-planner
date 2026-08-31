@@ -1,6 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import { mapDbProduct, type DbProduct, generateRandomColor } from '@/lib/data-mappers'
@@ -10,13 +11,26 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/context/auth-context'
 import { logAuditEventFromClient } from '@/lib/audit-client'
 
+/**
+ * Serializa una fecha del calendario como string date-only `yyyy-MM-dd` tomando
+ * los componentes LOCALES. Las fechas de producto y de etapa son "días" (no
+ * instantes): guardarlas con `toISOString()` aplica el offset de zona y en
+ * UTC+/UTC- corre el día (p.ej. en España, el 1/09 se guardaba como 31/08 22:00).
+ * Guardar solo el día, sin hora ni zona, hace que la fecha elegida sea exactamente
+ * la que se persiste y se relee. Las columnas son timestamp(3) sin zona, así que
+ * Postgres interpreta 'yyyy-MM-dd' como medianoche local del mismo día.
+ */
+function toDateOnly(date: Date): string {
+  return format(date, 'yyyy-MM-dd')
+}
+
 /** Maps app Milestone objects to DB row format for insert operations. */
 function buildMilestoneRows(milestones: Milestone[], productId: string, now: string, preserveIds = false) {
   return milestones.map((m) => ({
     id: (preserveIds && m.id) ? m.id : crypto.randomUUID(),
     name: m.name,
-    start_date: m.startDate.toISOString(),
-    end_date: m.endDate.toISOString(),
+    start_date: toDateOnly(m.startDate),
+    end_date: toDateOnly(m.endDate),
     status: m.status,
     responsible_id: m.responsibleId ?? null,
     responsible_name: m.responsibleName ?? null,
@@ -302,8 +316,8 @@ async function createProduct(product: CreateProductInput): Promise<Product> {
       language: product.language ?? '',
       // client: columna nullable → '' o undefined se normaliza a null.
       client: product.client || null,
-      start_date: product.startDate.toISOString(),
-      end_date: product.endDate.toISOString(),
+      start_date: toDateOnly(product.startDate),
+      end_date: toDateOnly(product.endDate),
       // Normalize URL fields: empty strings → null
       productive_url: product.productiveUrl || null,
       vercel_demo_url: product.vercelDemoUrl || null,
@@ -442,8 +456,8 @@ async function updateProduct({ id, ...updates }: UpdateProductInput): Promise<Pr
   if (updates.language !== undefined) updateData.language = updates.language ?? ''
   // client: columna nullable → '' o undefined se normaliza a null.
   if (updates.client !== undefined) updateData.client = updates.client || null
-  if (updates.startDate !== undefined) updateData.start_date = updates.startDate.toISOString()
-  if (updates.endDate !== undefined) updateData.end_date = updates.endDate.toISOString()
+  if (updates.startDate !== undefined) updateData.start_date = toDateOnly(updates.startDate)
+  if (updates.endDate !== undefined) updateData.end_date = toDateOnly(updates.endDate)
   // Normalize URL fields: empty strings → null
   if (updates.productiveUrl !== undefined) updateData.productive_url = updates.productiveUrl || null
   if (updates.vercelDemoUrl !== undefined) updateData.vercel_demo_url = updates.vercelDemoUrl || null
