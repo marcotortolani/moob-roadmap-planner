@@ -8,7 +8,6 @@ import { es } from 'date-fns/locale';
 import { parse, format, isValid } from 'date-fns';
 import { DayPickerSingleProps } from 'react-day-picker';
 
-import { useControllableState } from '@/hooks/use-controllable-state';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
@@ -44,11 +43,14 @@ export function DatePicker({
   onChange,
   ...props
 }: DatePickerProps) {
-  const [value, setValue] = useControllableState<Date | undefined>({
-    prop: valueProp,
-    onChange,
-  });
-  
+  // Totalmente controlado por las props value/onChange (así lo usan siempre los
+  // formularios). Antes usaba useControllableState, cuyo `isControlled = prop !==
+  // undefined` alternaba entre controlado/no-controlado y hacía que un campo
+  // (p.ej. "Fin Etapa") perdiera su valor al re-renderizar mientras se editaba
+  // otra fecha. Leer directo de la prop elimina ese salto.
+  const value = valueProp;
+  const setValue = (date?: Date) => onChange?.(date);
+
   const [open, setOpen] = React.useState(false);
   const [month, setMonth] = React.useState<Date | undefined>(value);
   const [inputValue, setInputValue] = React.useState(formatDate(value));
