@@ -138,6 +138,8 @@ export class LocalStorageProductRepository implements IProductRepository {
           startDate: m.startDate,
           endDate: m.endDate,
           status: m.status,
+          responsibleId: m.responsibleId ?? null,
+          responsibleName: m.responsibleName ?? null,
           productId: newProductId,
         })) || []
 
@@ -202,6 +204,8 @@ export class LocalStorageProductRepository implements IProductRepository {
           startDate: m.startDate,
           endDate: m.endDate,
           status: m.status,
+          responsibleId: m.responsibleId ?? null,
+          responsibleName: m.responsibleName ?? null,
           productId: id,
         }),
       )

@@ -18,6 +18,8 @@ function buildMilestoneRows(milestones: Milestone[], productId: string, now: str
     start_date: m.startDate.toISOString(),
     end_date: m.endDate.toISOString(),
     status: m.status,
+    responsible_id: m.responsibleId ?? null,
+    responsible_name: m.responsibleName ?? null,
     product_id: productId,
     created_at: now,
     updated_at: now,
@@ -134,7 +136,7 @@ async function fetchProducts(filters?: ProductFilters): Promise<Product[]> {
       created_by_id,
       updated_by_id,
       product_type_id,
-      milestones(id, name, start_date, end_date, status, product_id),
+      milestones(id, name, start_date, end_date, status, responsible_id, responsible_name, product_id),
       customUrls:custom_urls(id, label, url, product_id),
       stages:product_stages(id, name, sort_order, completed, completed_at, completed_by_id, responsible_id, responsible_name, product_id),
       productType:product_types(id, name, description, is_system, url_fields, created_at, updated_at)

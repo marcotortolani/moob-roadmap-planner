@@ -35,6 +35,8 @@ export const MilestoneSchema = z
       required_error: 'La fecha de finalización es requerida.',
     }),
     status: z.nativeEnum(MilestoneStatus),
+    responsibleId: z.string().nullable().optional(),
+    responsibleName: z.string().nullable().optional(),
   })
   .refine((data) => data.endDate >= data.startDate, {
     message: 'La fecha de finalización no puede ser anterior a la de inicio.',
@@ -157,6 +159,8 @@ export type Milestone = {
   startDate: Date
   endDate: Date
   status: MilestoneStatus
+  responsibleId: string | null
+  responsibleName: string | null
   productId: string
 }
 

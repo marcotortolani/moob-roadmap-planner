@@ -17,6 +17,8 @@ const dbMilestone = {
   start_date: '2026-03-15T12:00:00.000Z', // noon UTC — avoids midnight timezone boundary shifts
   end_date: '2026-03-31T12:00:00.000Z',
   status: 'PENDING',
+  responsible_id: null,
+  responsible_name: null,
   product_id: 'p1',
 }
 
@@ -74,6 +76,23 @@ describe('mapDbMilestone', () => {
     // startOfDay normalizes to local midnight, so use local getters (not UTC)
     expect(result.startDate.getFullYear()).toBe(2026)
     expect(result.startDate.getMonth()).toBe(2) // March = 2 (0-indexed)
+  })
+
+  it('deja el responsable en null cuando no está asignado', () => {
+    const result = mapDbMilestone(dbMilestone)
+    expect(result.responsibleId).toBeNull()
+    expect(result.responsibleName).toBeNull()
+  })
+
+  it('mapea el responsable (usuario y texto libre)', () => {
+    const interno = mapDbMilestone({ ...dbMilestone, responsible_id: 'u1' })
+    expect(interno.responsibleId).toBe('u1')
+
+    const externo = mapDbMilestone({
+      ...dbMilestone,
+      responsible_name: 'Proveedor X',
+    })
+    expect(externo.responsibleName).toBe('Proveedor X')
   })
 })
 

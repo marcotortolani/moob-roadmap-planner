@@ -51,6 +51,7 @@ import {
   FilePlus,
   Trash2,
   Building2,
+  User as UserIcon,
 } from 'lucide-react'
 import { Button } from './ui/button'
 import { useToast } from '@/hooks/use-toast'
@@ -66,7 +67,7 @@ import ProductForm from './product-form'
 
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { usePermissionChecks } from '@/lib/rbac/hooks'
-import { useDeleteProduct, useUpdateProduct } from '@/hooks/queries'
+import { useDeleteProduct, useUpdateProduct, useAppUsers } from '@/hooks/queries'
 import { ProductHistory } from './product-history'
 import { ProductStagesChecklist } from './product-stages-checklist'
 import { RequestProductionButton } from './request-production-button'
@@ -381,7 +382,12 @@ function ProductDetailHeader({
 // ─── ProductMilestonesList ────────────────────────────────────────────────────
 
 function ProductMilestonesList({ milestones }: { milestones: Product['milestones'] }) {
+  const { data: users = [] } = useAppUsers()
+
   if (!milestones || milestones.length === 0) return null
+
+  const userName = (userId: string | null) =>
+    users.find((u) => u.id === userId)?.name ?? null
 
   return (
     <>
@@ -390,6 +396,8 @@ function ProductMilestonesList({ milestones }: { milestones: Product['milestones
           <div className="space-y-4">
             {milestones.map((milestone) => {
               const statusInfo = getMilestoneStatusInfo(milestone.status)
+              const responsible =
+                userName(milestone.responsibleId) || milestone.responsibleName
               return (
                 <div
                   key={milestone.id}
@@ -405,6 +413,12 @@ function ProductMilestonesList({ milestones }: { milestones: Product['milestones
                       -{' '}
                       {format(milestone.endDate, 'dd MMM yyyy', { locale: es })}
                     </p>
+                    {responsible && (
+                      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <UserIcon className="h-3 w-3" aria-hidden="true" />
+                        {responsible}
+                      </p>
+                    )}
                   </div>
                   <Badge variant="default">{statusInfo.label}</Badge>
                 </div>

@@ -30,6 +30,8 @@ interface RawMilestone {
   startDate: string
   endDate: string
   status: string
+  responsibleId?: string | null
+  responsibleName?: string | null
   productId: string
 }
 
@@ -90,6 +92,8 @@ export const getProductsFromStorage = (): Product[] => {
           ...m,
           startDate: new Date(m.startDate),
           endDate: new Date(m.endDate),
+          responsibleId: m.responsibleId ?? null,
+          responsibleName: m.responsibleName ?? null,
         })) || [],
         createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
         updatedAt: item.updatedAt ? new Date(item.updatedAt) : undefined,
@@ -139,6 +143,8 @@ export async function createOrUpdateProduct(
           startDate: m.startDate,
           endDate: m.endDate,
           status: m.status,
+          responsibleId: m.responsibleId ?? null,
+          responsibleName: m.responsibleName ?? null,
           productId: productId,
         })) || []
 
@@ -185,6 +191,8 @@ export async function createOrUpdateProduct(
           startDate: m.startDate,
           endDate: m.endDate,
           status: m.status,
+          responsibleId: m.responsibleId ?? null,
+          responsibleName: m.responsibleName ?? null,
           productId: newProductId,
         })) || []
 

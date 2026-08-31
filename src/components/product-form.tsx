@@ -315,7 +315,7 @@ export default function ProductForm({ product }: { product?: Product }) {
           <Separator className="bg-black" style={{ height: '2px' }} />
 
           <ProductMilestonesSection
-            control={form.control}
+            form={form}
             milestoneFields={milestoneFields}
             onAppendMilestone={() =>
               appendMilestone({
@@ -323,6 +323,8 @@ export default function ProductForm({ product }: { product?: Product }) {
                 startDate: new Date(),
                 endDate: new Date(),
                 status: MilestoneStatus.PENDING,
+                responsibleId: null,
+                responsibleName: null,
               })
             }
             onRemoveMilestone={removeMilestone}

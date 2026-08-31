@@ -20,6 +20,8 @@ interface DbMilestone {
   start_date: string
   end_date: string
   status: string
+  responsible_id: string | null
+  responsible_name: string | null
   product_id: string
 }
 
@@ -113,6 +115,8 @@ export function mapDbMilestone(m: DbMilestone) {
     startDate: startOfDay(parseISO(m.start_date)),
     endDate: startOfDay(parseISO(m.end_date)),
     status: m.status,
+    responsibleId: m.responsible_id ?? null,
+    responsibleName: m.responsible_name ?? null,
     productId: m.product_id,
   }
 }

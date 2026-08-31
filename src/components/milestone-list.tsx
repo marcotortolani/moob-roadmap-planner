@@ -6,11 +6,12 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Button } from './ui/button';
-import { ChevronsUpDown, MessageSquare, CheckCircle, Circle, Clock } from 'lucide-react';
+import { ChevronsUpDown, MessageSquare, CheckCircle, Circle, Clock, User as UserIcon } from 'lucide-react';
 import { Product, MilestoneStatus } from '@/lib/types';
 import { Badge } from './ui/badge';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { useAppUsers } from '@/hooks/queries';
 
 const getMilestoneStatusInfo = (status: MilestoneStatus) => {
     switch (status) {
@@ -26,9 +27,14 @@ const getMilestoneStatusInfo = (status: MilestoneStatus) => {
 
 
 export function MilestoneList({ product }: { product: Product }) {
+    const { data: users = [] } = useAppUsers();
+
     if (!product.milestones || product.milestones.length === 0) {
         return null;
     }
+
+    const userName = (userId: string | null) =>
+        users.find((u) => u.id === userId)?.name ?? null;
 
   return (
     <div className="space-y-2 pt-2 mt-auto">
@@ -42,6 +48,7 @@ export function MilestoneList({ product }: { product: Product }) {
         <CollapsibleContent className="space-y-3 px-4 pb-2">
             {product.milestones.map((milestone) => {
                  const statusInfo = getMilestoneStatusInfo(milestone.status);
+                 const responsible = userName(milestone.responsibleId) || milestone.responsibleName;
                  return (
                     <div key={milestone.id} className="flex items-start gap-3">
                         <statusInfo.Icon className={`h-5 w-5 mt-0.5 ${statusInfo.color}`} />
@@ -50,6 +57,12 @@ export function MilestoneList({ product }: { product: Product }) {
                             <p className="text-xs text-muted-foreground">
                                 {format(milestone.startDate, 'MMM d', { locale: es })} - {format(milestone.endDate, 'MMM d', { locale: es })}
                             </p>
+                            {responsible && (
+                                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <UserIcon className="h-3 w-3" aria-hidden="true" />
+                                    {responsible}
+                                </p>
+                            )}
                         </div>
                         <Badge variant="outline" className="text-xs">{statusInfo.label}</Badge>
                     </div>
