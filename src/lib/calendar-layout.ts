@@ -41,11 +41,34 @@ export function cardTypeKey(productId: string, day: Date): string {
 }
 
 /**
+ * ¿El producto tiene actividad ESE día en el calendario?
+ *
+ * - Si el producto tiene etapas (milestones) cargadas: sólo está activo los días
+ *   cubiertos por alguna etapa. Los "baches" entre etapas (tiempo en proceso
+ *   pero sin tarea activa) NO se muestran en el calendario.
+ * - Si el producto NO tiene etapas: se muestra en todo su rango inicio→fin
+ *   (fallback), para que un producto recién creado no desaparezca.
+ */
+export function isProductActiveOnDay(product: Product, day: Date): boolean {
+  const normalizedDay = startOfDay(day)
+  if (product.milestones.length === 0) {
+    return isWithinInterval(normalizedDay, {
+      start: startOfDay(product.startDate),
+      end: startOfDay(product.endDate),
+    })
+  }
+  return findMilestonesForDay(product, day).length > 0
+}
+
+/**
  * Mapa `${productId}-${fecha}` → tipo de card (first / middle / last / single).
  *
- * Marca TODOS los días del rango del producto, pero sólo los días laborables
- * (que excluyen fines de semana y feriados) pueden ser extremos: eso mantiene
- * alineado lo que se pinta con lo que se puede arrastrar.
+ * Sólo marca los días LABORABLES en los que el producto está activo (ver
+ * `isProductActiveOnDay`). Cada tramo contiguo de días activos recibe sus
+ * extremos (first/last) de forma independiente, así un producto con baches se
+ * ve como varios bloques separados en vez de una única barra continua. Los fines
+ * de semana se saltean naturalmente (no están en los días laborables), por lo
+ * que una etapa de viernes a lunes se dibuja continua a través del finde.
  */
 export function buildProductCardTypes(
   products: Product[],
@@ -59,29 +82,21 @@ export function buildProductCardTypes(
       product.endDate,
       holidays,
     )
+    const activeFlags = businessDays.map((d) => isProductActiveOnDay(product, d))
 
-    const allDays = eachDayOfInterval({
-      start: product.startDate,
-      end: product.endDate,
-    })
+    businessDays.forEach((day, i) => {
+      if (!activeFlags[i]) return // día inactivo: el producto no se renderiza ahí
 
-    allDays.forEach((day) => {
-      const key = cardTypeKey(product.id, day)
-      const businessDayIndex = businessDays.findIndex((bd) =>
-        isSameDay(bd, day),
-      )
+      const prevActive = i > 0 && activeFlags[i - 1]
+      const nextActive = i < businessDays.length - 1 && activeFlags[i + 1]
 
-      if (businessDayIndex === -1) {
-        types.set(key, 'middle')
-      } else if (businessDays.length === 1) {
-        types.set(key, 'single')
-      } else if (businessDayIndex === 0) {
-        types.set(key, 'first')
-      } else if (businessDayIndex === businessDays.length - 1) {
-        types.set(key, 'last')
-      } else {
-        types.set(key, 'middle')
-      }
+      let type: DragCardType
+      if (!prevActive && !nextActive) type = 'single'
+      else if (!prevActive) type = 'first'
+      else if (!nextActive) type = 'last'
+      else type = 'middle'
+
+      types.set(cardTypeKey(product.id, day), type)
     })
   })
 
@@ -89,19 +104,11 @@ export function buildProductCardTypes(
 }
 
 /**
- * Productos activos en un día. Normaliza a inicio de día para evitar problemas
- * de zona horaria.
+ * Productos con actividad en un día (ver `isProductActiveOnDay`). Los días de
+ * bache (en proceso pero sin etapa activa) no devuelven el producto.
  */
 export function getProductsForDay(products: Product[], day: Date): Product[] {
-  const normalizedDay = startOfDay(day)
-  return products.filter((p) => {
-    const normalizedStart = startOfDay(p.startDate)
-    const normalizedEnd = startOfDay(p.endDate)
-    return isWithinInterval(normalizedDay, {
-      start: normalizedStart,
-      end: normalizedEnd,
-    })
-  })
+  return products.filter((p) => isProductActiveOnDay(p, day))
 }
 
 /** Feriados que caen en un día (pueden ser varios). */
