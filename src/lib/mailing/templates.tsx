@@ -225,6 +225,64 @@ export const ReadyForProductionEmail: React.FC<
 )
 
 // ────────────────────────────────────────────────────────────
+// MILESTONE_REMINDER
+// ────────────────────────────────────────────────────────────
+
+export interface MilestoneReminderEmailProps extends BaseProps {
+  /** Nombre de la etapa que está por arrancar. */
+  milestoneName: string
+  /** Fecha de inicio de la etapa, ya formateada en español. */
+  startDateLabel: string
+  /** Responsable de la etapa, si lo hay. */
+  responsibleName?: string | null
+}
+
+export const MilestoneReminderEmail: React.FC<MilestoneReminderEmailProps> = ({
+  product,
+  recipientName,
+  milestoneName,
+  startDateLabel,
+  responsibleName,
+}) => (
+  <EmailLayout
+    preview={`La etapa "${milestoneName}" de ${product.name} arranca el ${startDateLabel}`}
+    heading="⏰ Recordatorio: una etapa está por comenzar"
+  >
+    <Text style={text}>Hola {recipientName},</Text>
+
+    <Text style={text}>
+      Te recordamos que la etapa <strong>{milestoneName}</strong> del producto{' '}
+      <strong>{product.name}</strong> arranca el{' '}
+      <strong>{startDateLabel}</strong> (próximo día hábil).
+    </Text>
+
+    <div style={detailsBox}>
+      <Text style={detailsTitle}>Etapa</Text>
+      <table style={table}>
+        <tbody>
+          <tr>
+            <td style={labelCell}>Nombre:</td>
+            <td style={valueCell}>{milestoneName}</td>
+          </tr>
+          <tr>
+            <td style={labelCell}>Inicio:</td>
+            <td style={valueCell}>{startDateLabel}</td>
+          </tr>
+          <tr>
+            <td style={labelCell}>Responsable:</td>
+            <td style={valueCell}>{responsibleName || 'Sin asignar'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <Hr style={hr} />
+
+    <ProductDetails product={product} />
+  </EmailLayout>
+)
+
+// ────────────────────────────────────────────────────────────
 // Estilos (mismo criterio inline que el resto de los templates)
 // ────────────────────────────────────────────────────────────
 

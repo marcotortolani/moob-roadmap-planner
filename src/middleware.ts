@@ -36,7 +36,14 @@ export async function middleware(request: NextRequest) {
   )
 
   // Public API routes (no auth required)
-  const publicApiRoutes = ['/api/invitations/validate', '/api/invitations/accept']
+  // `/api/cron/*` se autentica solo con `Authorization: Bearer ${CRON_SECRET}`
+  // dentro de cada ruta (no tiene sesión de Supabase), así que se deja pasar el
+  // middleware. Sin esto, el cron recibía un 401 antes de llegar a la ruta.
+  const publicApiRoutes = [
+    '/api/invitations/validate',
+    '/api/invitations/accept',
+    '/api/cron',
+  ]
   const isPublicApiRoute = publicApiRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   )

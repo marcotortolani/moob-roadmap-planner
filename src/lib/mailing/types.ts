@@ -14,6 +14,7 @@ export const MAIL_EVENTS = [
   'ALL_STAGES_COMPLETED',
   'READY_FOR_PRODUCTION',
   'PRODUCT_LIVE',
+  'MILESTONE_REMINDER',
 ] as const
 
 export type MailEvent = (typeof MAIL_EVENTS)[number]
@@ -33,6 +34,7 @@ export const MAIL_EVENT_LABELS: Record<MailEvent, string> = {
   ALL_STAGES_COMPLETED: 'Checklist completo',
   READY_FOR_PRODUCTION: 'Pedido de pase a producción',
   PRODUCT_LIVE: 'Producto en producción',
+  MILESTONE_REMINDER: 'Recordatorio de inicio de etapa',
 }
 
 export interface MailGroup {

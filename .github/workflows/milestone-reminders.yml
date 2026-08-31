@@ -1,0 +1,46 @@
+name: Milestone Reminders
+
+# Recordatorio de inicio de etapa: 1 día hábil antes del start_date de cada
+# etapa. Corre los días hábiles (lun-vie) a las 11:00 UTC (~8am Argentina).
+# El endpoint filtra internamente por día hábil y feriados, así que disparar de
+# más no genera avisos duplicados.
+on:
+  schedule:
+    # minuto hora día-del-mes mes día-de-semana (1-5 = lunes a viernes)
+    - cron: '0 11 * * 1-5'
+
+  # Permite disparo manual desde la pestaña Actions.
+  workflow_dispatch:
+
+jobs:
+  milestone-reminders:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: ⏰ Disparar el cron de recordatorios
+        run: |
+          echo "🔄 Enviando request al endpoint de recordatorios..."
+
+          response=$(curl -sL -w "\n%{http_code}" -X GET \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.VERCEL_APP_URL }}/api/cron/milestone-reminders")
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | head -n-1)
+
+          echo "📊 Respuesta:"
+          echo "$body" | jq '.' || echo "$body"
+
+          if [ "$http_code" -eq 200 ]; then
+            echo "✅ Recordatorios procesados."
+            exit 0
+          else
+            echo "❌ Falló con código: $http_code"
+            echo "Body: $body"
+            exit 1
+          fi
+
+      - name: 📝 Log de ejecución
+        if: always()
+        run: |
+          echo "Hora de ejecución: $(date -u)"
