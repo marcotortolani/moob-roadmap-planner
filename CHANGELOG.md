@@ -6,6 +6,118 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [1.5.3] - 2026-08-31
+
+### Fixed
+
+- **Fechas: filtros de consulta timezone-safe (cierre de la auditoría de fechas)** — Tras una revisión completa del manejo de fechas, se corrigieron los últimos puntos frágiles, todos de la misma clase (rango de query armado con `toISOString()` sobre columnas `timestamp` sin zona que guardan solo el día): invisibles en España (UTC+) pero rompían para usuarios en América (UTC-). `useHolidays(year)` filtra por strings `yyyy-MM-dd` (antes el 1/01 quedaba excluido en husos negativos). El cron `milestone-reminders` acota `start_date` por date-only. `product-history` usa `parseISO` en vez de `new Date`.
+
+### Notes
+
+- Ítem menor pendiente: `invitations.expires_at` es `timestamp` sin zona → desfase cosmético de horas en el "expira en X" (no de día); requeriría migrar la columna a `timestamptz`.
+
+---
+
+## [1.5.2] - 2026-08-31
+
+### Fixed
+
+- **El DatePicker perdía el valor de un campo (p.ej. "Fin Etapa" quedaba vacío)** — Usaba `useControllableState`, cuyo `isControlled = prop !== undefined` alternaba entre controlado y no-controlado según el valor; al re-renderizar (editar la otra fecha de la misma etapa) un campo podía vaciarse y pedir la fecha. El DatePicker pasó a ser **totalmente controlado** por sus props `value`/`onChange`.
+
+---
+
+## [1.5.1] - 2026-08-31
+
+### Fixed
+
+- **La fecha de producto/etapa se corría un día (timezone)** — Las fechas se guardaban con `toISOString()`, que aplica el offset de zona: en España (UTC+2) elegir el 1/09 se guardaba como 31/08 22:00 y se leía como 31/08 (un día antes). Ahora se serializan como date-only `yyyy-MM-dd` (helper `toDateOnly`), así la fecha elegida es exactamente la que se persiste y se lee, en cualquier zona. Aplica a `buildMilestoneRows`, `createProduct` y `updateProduct` (los feriados ya lo hacían).
+
+### Notes
+
+- Los productos/etapas guardados con el formato viejo se corrigen al re-editarlos y guardar (no se puede des-correr data existente sin saber la zona con que se escribió).
+
+---
+
+## [1.5.0] - 2026-08-31
+
+### Added
+
+- **Recordatorio de inicio de etapa por mail** — Cron diario (`/api/cron/milestone-reminders`, GitHub Action `milestone-reminders.yml` a las 11:00 UTC lun-vie) que **1 día hábil antes** del inicio de cada etapa envía un mail al **responsable** (si es usuario de la app) más el destino configurable vía reglas de mailing (nuevo evento `MILESTONE_REMINDER`, por defecto grupo "Producto", editable en Grupos de mailing). Migración `sql/migrations/006-milestone-reminder-event.sql` (evento en el CHECK + regla por defecto). Registra cada envío en `mail_log`.
+
+### Fixed
+
+- **Los endpoints `/api/cron` ya son alcanzables** — Se agregó `/api/cron` a las rutas públicas del middleware (se autentican con `Bearer CRON_SECRET`); de paso repara el keep-alive, que devolvía 401.
+
+---
+
+## [1.4.0] - 2026-08-31
+
+### Added
+
+- **Responsable por etapa (milestones)** — Cada etapa puede tener un responsable opcional: usuario de la app o texto libre para externos, con el mismo picker que el checklist; se muestra en el detalle del producto. Migración `sql/migrations/005-milestone-responsible.sql` (columnas `responsible_id`/`responsible_name` + la RPC `replace_product_children` inserta el responsable, retrocompatible).
+
+---
+
+## [1.3.0] - 2026-08-31
+
+### Changed
+
+- **Calendario: se ocultan los "baches" sin actividad** — Un producto con etapas cargadas solo pinta bloques los días cubiertos por alguna etapa; el tiempo en proceso pero sin tarea activa ya no aparece, así se ve únicamente lo que se está trabajando. Productos sin etapas: rango completo (fallback). Nuevo `isProductActiveOnDay`; los bordes de card (first/last) se recalculan por tramo contiguo.
+
+---
+
+## [1.2.0] - 2026-08-31
+
+### Added
+
+- **Calendario: la etapa activa por día en cada bloque** — Cada bloque de producto muestra la(s) etapa(s) activa(s) ese día (`▸ nombre`) en todos los días de su rango, no solo el de inicio, soportando etapas en paralelo. Nueva `findMilestonesForDay` (rango con `isWithinInterval`).
+
+### Changed
+
+- **Terminología: "Checklist" y "Etapas"** — El checklist de tareas (antes "Etapas") pasa a llamarse "Checklist"; los hitos con fechas (antes "Hitos Clave") pasan a "Etapas", resolviendo la redundancia conceptual. Solo cambian etiquetas visibles (no tablas/enums/código), aplicado de forma consistente en detalle, formularios, calendario, dashboard, charts, administración de tipos y mailing.
+
+---
+
+## [1.1.0] - 2026-08-31
+
+### Added
+
+- **Campo "Cliente" y campos opcionales en productos** — `operator`, `country` e idioma pasan a ser opcionales al cargar un producto (hay casos que arrancan sin operador definido); nuevo campo "Cliente" (texto libre, opcional, pensado sobre todo para productos genéricos). Migración `sql/migrations/004-product-client.sql` (columna `client` nullable). Los selects de país/idioma y el combobox de operador ganan opción "Sin especificar".
+
+### Changed
+
+- **`database.types.ts` regenerado desde Supabase (DB-08)** — Se reemplazó el placeholder manual por los tipos reales (`supabase gen types`), con todas las tablas nuevas + la RPC + `client`. El typecheck bajó de 133 a 75 errores. El wrapper `untyped-client.ts` queda en uso hasta un cleanup posterior que retire los casts.
+
+---
+
+## [1.0.3] - 2026-08-31
+
+### Fixed
+
+- **Crear/editar un producto fallaba al guardar hitos y etapas** — `replaceProductChildren` hacía `const rpc = supabase.rpc` y lo invocaba desprendido del cliente, perdiendo el binding de `this`; supabase-js hace `this.rest.rpc(...)` → `TypeError: Cannot read properties of undefined (reading 'rest')`, y ni milestones ni etapas se guardaban. Fix: `supabase.rpc.bind(supabase)`.
+
+---
+
+## [1.0.2] - 2026-08-22
+
+### Fixed
+
+- **Checkbox sin marcar invisible en el checklist** — El `Checkbox` usaba `outline-2 outline-border` (color claro del tema), casi invisible sobre las cards; no se entendía que las etapas pendientes eran clickeables. Ahora `border-2 border-black bg-white` (patrón neobrutalista): sin marcar = cuadrito blanco con borde negro. Mejora todos los checkboxes de la app.
+
+---
+
+## [1.0.1] - 2026-08-22
+
+### Security
+
+- **Alineación de RLS con el RBAC (DB-01/02, cierre de la auditoría de seguridad)** — El DELETE directo se restringió a ADMIN en `milestones`, `custom_urls`, `holidays`, `operators`, `product_names` y `product_stages` (antes ADMIN+USER, contra el RBAC); el borrado legítimo de hijos pasa por la RPC SECURITY DEFINER, así que la edición de productos no se ve afectada. En `product_stages` solo se restringió el DELETE (el UPDATE queda ADMIN+USER para el toggle de completada). Script `sql/fixes/fase2b-rls-alignment.sql`.
+
+### Fixed
+
+- **Accesibilidad y textos** — `aria-label` en botones icon-only (filtros guardados, editar/eliminar feriado), locale `es` en el `aria-label` del calendario, texto del toast del avatar, y año dinámico en el footer de auth.
+
+---
+
 ## [1.0.0] - 2026-08-22
 
 ### Added
@@ -89,6 +201,30 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 ### Notes
 
 - La UI de tipos y checklist llega en la Fase 2; en esta versión `product.stages` y `productType` aún no se consultan desde `use-products.ts`.
+
+---
+
+## [0.9.4] - 2026-08-21
+
+### Fixed
+
+- **Correctitud y UX (Fase 2a de la auditoría integral, `SITE-AUDIT-REPORT.md`)** — Timezones en feriados e invitaciones, off-by-one del cálculo de días hábiles, estados de error de carga visibles (antes un fallo de la query se veía como "No tienes productos"), bulk delete/estado con `Promise.allSettled` y feedback de resultado parcial, formulario de perfil que se auto-vaciaba al cargar, DatePicker, `ViewSwitcher`, y selects controlados por RHF. Saneo anti-inyección de fórmulas en el export CSV/XLSX.
+
+---
+
+## [0.9.3] - 2026-08-21
+
+### Fixed
+
+- **Integridad de datos (Fase 1 de la auditoría integral)** — El reemplazo de milestones/URLs de un producto pasa a ser atómico vía la RPC `replace_product_children` (antes un fallo del insert dejaba el producto sin hijos reportando éxito). Rollbacks optimistas de React Query sobre las query keys reales (antes escribían en una key que no existía y no revertían). `retry: 0` en mutaciones (evita productos duplicados). El cálculo de días hábiles usa los feriados reales de Supabase. Editar un feriado ya no lo borra antes de recrearlo. Unificación del módulo `errors` (que rompía el upload de avatar).
+
+---
+
+## [0.9.2] - 2026-08-21
+
+### Security
+
+- **Cierre de tres escaladas a ADMIN (Fase 0 de la auditoría de seguridad, `SITE-AUDIT-REPORT.md`)** — (1) el rol de signup ya no se confía del metadata del cliente (el trigger `handle_new_user` fuerza `USER`); (2) `REVOKE UPDATE(role)` en `users` para `authenticated`/`anon` (RLS no es a nivel de columna); (3) tokens de invitación hasheados (SHA-256) y lectura de `invitations` restringida a `authenticated`+ADMIN. Hardening de endpoints: `getUser()` en handlers, re-autenticación en el cambio de contraseña, CSRF/rate limit/validación Zod, y el email masivo (`send-product-live`) con chequeo de rol y datos releídos de la base. Scripts `sql/schema/enable-rls.sql` y `sql/fixes/fix-phase0-security.sql`.
 
 ---
 
