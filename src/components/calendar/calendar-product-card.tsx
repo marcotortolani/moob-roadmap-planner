@@ -24,7 +24,7 @@ interface CalendarProductCardProps {
   day: Date
   cardType: DragCardType
   isDraggable: boolean
-  milestoneEvent: Milestone | undefined
+  milestoneEvents: Milestone[]
   onSelectProduct: (product: Product) => void
   isBeingDragged: boolean
   isPreview: boolean
@@ -36,7 +36,7 @@ export const CalendarProductCard = memo(function CalendarProductCard({
   day,
   cardType,
   isDraggable,
-  milestoneEvent,
+  milestoneEvents,
   onSelectProduct,
   isBeingDragged,
   isPreview,
@@ -137,10 +137,17 @@ export const CalendarProductCard = memo(function CalendarProductCard({
           <p className="opacity-80 group-hover:text-neutral-800">
             {product.operator} / {product.country}
           </p>
-          {milestoneEvent && (
-            <p className="font-semibold italic pt-1 group-hover:text-neutral-800">
-              {milestoneEvent.name}
-            </p>
+          {milestoneEvents.length > 0 && (
+            <div className="pt-1">
+              {milestoneEvents.map((m) => (
+                <p
+                  key={m.id}
+                  className="font-semibold italic group-hover:text-neutral-800 truncate"
+                >
+                  ▸ {m.name}
+                </p>
+              ))}
+            </div>
           )}
         </motion.div>
       </TooltipTrigger>
@@ -149,10 +156,12 @@ export const CalendarProductCard = memo(function CalendarProductCard({
         <p className="text-sm text-muted-foreground">
           {product.operator} / {product.country}
         </p>
-        {milestoneEvent && (
-          <p className="text-sm text-blue-400 pt-1">
-            Hito: {milestoneEvent.name}
-          </p>
+        {milestoneEvents.length > 0 && (
+          <div className="text-sm text-blue-400 pt-1">
+            {milestoneEvents.map((m) => (
+              <p key={m.id}>▸ {m.name}</p>
+            ))}
+          </div>
         )}
 
         <p className="text-xs text-muted-foreground mt-2">

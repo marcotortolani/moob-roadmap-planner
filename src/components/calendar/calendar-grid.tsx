@@ -6,7 +6,7 @@ import { isBusinessDay } from '@/lib/business-days'
 import {
   buildProductCardTypes,
   cardTypeKey,
-  findMilestoneForDay,
+  findMilestonesForDay,
   getHolidaysForDay,
   getProductsForDay as getProductsForDayPure,
 } from '@/lib/calendar-layout'
@@ -82,13 +82,13 @@ export function CalendarGrid({
     [products],
   )
 
-  const getMilestoneForDay = (
-    day: Date,
-    productId: string,
-  ): Milestone | undefined => {
-    const product = products.find((p) => p.id === productId)
-    return product ? findMilestoneForDay(product, day) : undefined
-  }
+  const getMilestonesForDay = useCallback(
+    (day: Date, productId: string): Milestone[] => {
+      const product = products.find((p) => p.id === productId)
+      return product ? findMilestonesForDay(product, day) : []
+    },
+    [products],
+  )
 
   const getProductCardType = (
     product: Product,
@@ -137,7 +137,7 @@ export function CalendarGrid({
             currentMonth={currentMonth}
             dayHolidays={dayHolidays}
             productEvents={productEvents}
-            getMilestoneForDay={getMilestoneForDay}
+            getMilestonesForDay={getMilestonesForDay}
             onSelectProduct={onSelectProduct}
             getProductCardType={getProductCardType}
             businessDayMap={businessDayMap}

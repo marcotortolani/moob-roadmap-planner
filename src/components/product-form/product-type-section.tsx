@@ -77,7 +77,7 @@ export function ProductTypeSection({
                   ? selectedType.description
                   : isEditing
                     ? 'Cambiar el tipo no modifica el checklist actual del producto.'
-                    : 'Al elegir un tipo se precarga su checklist de etapas, editable antes de guardar.'}
+                    : 'Al elegir un tipo se precarga su checklist, editable antes de guardar.'}
               </FormDescription>
               <FormMessage />
             </FormItem>

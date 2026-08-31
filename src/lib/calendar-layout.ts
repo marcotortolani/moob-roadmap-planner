@@ -116,3 +116,22 @@ export function findMilestoneForDay(
 ): Milestone | undefined {
   return product.milestones.find((m) => isSameDay(m.startDate, day))
 }
+
+/**
+ * Todas las etapas (milestones) de un producto activas ESE día, es decir cuyo
+ * rango [startDate, endDate] incluye el día. Se normaliza a inicio de día para
+ * evitar problemas de zona horaria. Ordenadas por fecha de inicio.
+ */
+export function findMilestonesForDay(
+  product: Product,
+  day: Date,
+): Milestone[] {
+  const normalizedDay = startOfDay(day)
+  return product.milestones
+    .filter((m) => {
+      const start = startOfDay(m.startDate)
+      const end = startOfDay(m.endDate)
+      return isWithinInterval(normalizedDay, { start, end })
+    })
+    .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
+}

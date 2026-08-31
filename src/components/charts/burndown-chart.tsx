@@ -109,7 +109,7 @@ export function BurndownChart({ products }: BurndownChartProps) {
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground text-center py-8">
-            No hay hitos en el trimestre actual
+            No hay etapas en el trimestre actual
           </p>
         </CardContent>
       </Card>
@@ -132,7 +132,7 @@ export function BurndownChart({ products }: BurndownChartProps) {
               interval="preserveStartEnd"
             />
             <YAxis
-              label={{ value: 'Hitos Restantes', angle: -90, position: 'insideLeft', fill: '#000' }}
+              label={{ value: 'Etapas Restantes', angle: -90, position: 'insideLeft', fill: '#000' }}
               stroke="#000"
               tick={{ fill: '#000' }}
             />
@@ -166,7 +166,7 @@ export function BurndownChart({ products }: BurndownChartProps) {
 
         <div className="mt-4 p-4 bg-secondary/20 rounded-md">
           <p className="text-sm text-muted-foreground">
-            <strong>Burndown Chart:</strong> Muestra el progreso de completación de hitos
+            <strong>Burndown Chart:</strong> Muestra el progreso de completación de etapas
             comparado con un ritmo ideal lineal. Si la línea real está por encima de la
             ideal, el equipo va retrasado.
           </p>

@@ -65,7 +65,7 @@ export function buildSubject(
 ): string {
   switch (event) {
     case 'STAGE_COMPLETED':
-      return `✅ ${productName}: etapa completada${stageName ? ` — ${stageName}` : ''}`
+      return `✅ ${productName}: ítem del checklist completado${stageName ? ` — ${stageName}` : ''}`
     case 'ALL_STAGES_COMPLETED':
       return `🎉 ${productName}: checklist completo, listo para producción`
     case 'READY_FOR_PRODUCTION':
@@ -85,7 +85,7 @@ function renderTemplate(
         <StageCompletedEmail
           product={product}
           recipientName={recipientName}
-          stageName={params.stageName ?? 'Etapa'}
+          stageName={params.stageName ?? 'Ítem'}
           completedByName={params.completedByName}
           pendingStages={params.pendingStages ?? []}
         />

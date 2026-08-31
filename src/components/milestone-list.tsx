@@ -35,7 +35,7 @@ export function MilestoneList({ product }: { product: Product }) {
         <Collapsible>
         <CollapsibleTrigger asChild>
             <Button variant="ghost" className="w-full justify-between">
-                <span>Hitos Clave ({product.milestones.length})</span>
+                <span>Etapas ({product.milestones.length})</span>
                 <ChevronsUpDown className="h-4 w-4" />
             </Button>
         </CollapsibleTrigger>

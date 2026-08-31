@@ -80,7 +80,7 @@ export function ProductStagesSection({
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <ListChecks className="h-5 w-5" aria-hidden="true" />
-        <h3 className="text-lg font-medium">Checklist de Etapas</h3>
+        <h3 className="text-lg font-medium">Checklist</h3>
         {stageFields.length > 0 && (
           <Badge variant="default">{stageFields.length}</Badge>
         )}
@@ -89,8 +89,8 @@ export function ProductStagesSection({
       {stageFields.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {productTypeName
-            ? `El tipo "${productTypeName}" no trae etapas precargadas. Añadí las que necesites.`
-            : 'Elegí un tipo de producto para precargar su plantilla, o añadí etapas a mano.'}
+            ? `El tipo "${productTypeName}" no trae ítems precargados. Añadí los que necesites.`
+            : 'Elegí un tipo de producto para precargar su plantilla, o añadí ítems a mano.'}
         </p>
       ) : null}
 
@@ -125,14 +125,14 @@ export function ProductStagesSection({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      Etapa {index + 1}{' '}
+                      Ítem {index + 1}{' '}
                       <span className="text-destructive">*</span>
                     </FormLabel>
                     <FormControl>
                       <Input
                         {...field}
                         placeholder="Ej: Diseñar el portal"
-                        aria-label={`Nombre de la etapa ${index + 1}`}
+                        aria-label={`Nombre del ítem ${index + 1}`}
                       />
                     </FormControl>
                     <FormMessage />
@@ -150,7 +150,7 @@ export function ProductStagesSection({
                 >
                   <FormControl>
                     <SelectTrigger
-                      aria-label={`Responsable de la etapa ${index + 1}`}
+                      aria-label={`Responsable del ítem ${index + 1}`}
                     >
                       <SelectValue placeholder="Sin responsable" />
                     </SelectTrigger>
@@ -180,7 +180,7 @@ export function ProductStagesSection({
                           name={field.name}
                           placeholder="Nombre del responsable externo"
                           className="mt-2"
-                          aria-label={`Responsable externo de la etapa ${index + 1}`}
+                          aria-label={`Responsable externo del ítem ${index + 1}`}
                         />
                       </FormControl>
                     )}
@@ -198,7 +198,7 @@ export function ProductStagesSection({
                   className="h-8 w-8"
                   disabled={index === 0}
                   onClick={() => onMoveStage(index, index - 1)}
-                  aria-label={`Subir la etapa ${index + 1}`}
+                  aria-label={`Subir el ítem ${index + 1}`}
                 >
                   <ArrowUp className="h-4 w-4" />
                 </Button>
@@ -209,7 +209,7 @@ export function ProductStagesSection({
                   className="h-8 w-8"
                   disabled={index === stageFields.length - 1}
                   onClick={() => onMoveStage(index, index + 1)}
-                  aria-label={`Bajar la etapa ${index + 1}`}
+                  aria-label={`Bajar el ítem ${index + 1}`}
                 >
                   <ArrowDown className="h-4 w-4" />
                 </Button>
@@ -220,7 +220,7 @@ export function ProductStagesSection({
                 size="icon"
                 className="h-8 w-8 self-end"
                 onClick={() => onRemoveStage(index)}
-                aria-label={`Eliminar la etapa ${index + 1}`}
+                aria-label={`Eliminar el ítem ${index + 1}`}
               >
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
@@ -231,7 +231,7 @@ export function ProductStagesSection({
 
       <Button type="button" variant="outline" size="sm" onClick={onAppendStage}>
         <PlusCircle className="mr-2 h-4 w-4" />
-        Añadir Etapa
+        Añadir Ítem
       </Button>
     </div>
   )

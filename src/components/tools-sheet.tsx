@@ -217,7 +217,7 @@ export function ToolsSheet({
                 <h4 className="text-lg font-semibold">Tipos de producto</h4>
 
                 <div className="text-sm text-muted-foreground -mt-2">
-                  Administrá los tipos de producto y sus plantillas de etapas
+                  Administrá los tipos de producto y sus plantillas del checklist
                 </div>
 
                 <Button
@@ -242,7 +242,7 @@ export function ToolsSheet({
                 <h4 className="text-lg font-semibold">Grupos de mailing</h4>
 
                 <div className="text-sm text-muted-foreground -mt-2">
-                  Configurá quién recibe los avisos de etapas y de pase a
+                  Configurá quién recibe los avisos del checklist y de pase a
                   producción
                 </div>
 

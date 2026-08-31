@@ -29,8 +29,8 @@ export type NotifiableEvent = (typeof NOTIFIABLE_EVENTS)[number]
 
 /** Etiquetas en español para la UI de administración y el historial. */
 export const MAIL_EVENT_LABELS: Record<MailEvent, string> = {
-  STAGE_COMPLETED: 'Etapa completada',
-  ALL_STAGES_COMPLETED: 'Todas las etapas completadas',
+  STAGE_COMPLETED: 'Ítem del checklist completado',
+  ALL_STAGES_COMPLETED: 'Checklist completo',
   READY_FOR_PRODUCTION: 'Pedido de pase a producción',
   PRODUCT_LIVE: 'Producto en producción',
 }

@@ -43,7 +43,7 @@ export function StageProgressBar({
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.completed}
-        aria-label={`${progress.completed} de ${progress.total} etapas completadas`}
+        aria-label={`${progress.completed} de ${progress.total} del checklist completadas`}
       >
         <div
           className="h-full bg-green-500 transition-all duration-300"
@@ -53,7 +53,7 @@ export function StageProgressBar({
       <p
         className={`text-muted-foreground ${compact ? 'text-[11px]' : 'text-sm'}`}
       >
-        {progress.completed} de {progress.total} etapas completadas
+        {progress.completed} de {progress.total} del checklist completadas
       </p>
     </div>
   )
@@ -130,7 +130,7 @@ export function ProductStagesChecklist({ product }: { product: Product }) {
                   onCheckedChange={(checked) =>
                     handleToggle(stage.id, stage.name, checked === true)
                   }
-                  aria-label={`Marcar la etapa ${stage.name} como completada`}
+                  aria-label={`Marcar el ítem ${stage.name} como completado`}
                   className="mt-1"
                 />
                 <div className="flex-1 min-w-0">
@@ -174,7 +174,7 @@ export function ProductStagesChecklist({ product }: { product: Product }) {
               ¡Checklist completo! ({progress.total} de {progress.total})
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Todas las etapas de &quot;{product.name}&quot; están completadas.
+              Todos los ítems del checklist de &quot;{product.name}&quot; están completados.
               ¿Querés actualizar el estado del producto a Demo?
             </AlertDialogDescription>
           </AlertDialogHeader>

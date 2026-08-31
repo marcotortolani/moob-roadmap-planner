@@ -621,7 +621,7 @@ export default function DashboardPage() {
               <div className="flex flex-col items-start gap-2">
                 <div className="flex items-center gap-2">
                   <Target className="h-4 w-4 text-purple-500" />
-                  <CardTitle className="text-sm font-bold uppercase">Hitos Completados</CardTitle>
+                  <CardTitle className="text-sm font-bold uppercase">Etapas Completadas</CardTitle>
                 </div>
                 <div className="text-2xl font-bold">
                   {metrics.milestoneCompletionRate.toFixed(1)}%
@@ -630,7 +630,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
-                Progreso general de hitos
+                Progreso general de etapas
               </p>
             </CardContent>
           </Card>

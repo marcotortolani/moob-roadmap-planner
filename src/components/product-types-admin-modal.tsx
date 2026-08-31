@@ -78,7 +78,7 @@ function typeToFormState(type: ProductType): TypeFormState {
 }
 
 /**
- * Administración de tipos de producto y sus plantillas de etapas (solo ADMIN).
+ * Administración de tipos de producto y sus plantillas del checklist (solo ADMIN).
  *
  * Los tipos de sistema (`isSystem`) se pueden editar pero no borrar: la RLS lo
  * impide y acá el botón queda deshabilitado con un tooltip que lo explica.
@@ -201,7 +201,7 @@ export function ProductTypesAdminModal({
           <DialogTitle>Tipos de Producto</DialogTitle>
           <DialogDescription>
             Administrá los tipos de producto, los campos de URL que aplican y su
-            plantilla de etapas.
+            plantilla del checklist.
           </DialogDescription>
         </DialogHeader>
 
@@ -266,10 +266,10 @@ export function ProductTypesAdminModal({
               <Separator className="bg-black" style={{ height: '2px' }} />
 
               <div className="space-y-2">
-                <Label>Plantilla de etapas</Label>
+                <Label>Plantilla del checklist</Label>
                 {formState.stageTemplates.length === 0 && (
                   <p className="text-sm text-muted-foreground">
-                    Sin etapas: los productos de este tipo arrancan con el
+                    Sin ítems: los productos de este tipo arrancan con el
                     checklist vacío.
                   </p>
                 )}
@@ -281,8 +281,8 @@ export function ProductTypesAdminModal({
                     <Input
                       value={stage.name}
                       onChange={(e) => updateStageName(index, e.target.value)}
-                      placeholder="Nombre de la etapa"
-                      aria-label={`Nombre de la etapa ${index + 1}`}
+                      placeholder="Nombre del ítem"
+                      aria-label={`Nombre del ítem ${index + 1}`}
                     />
                     <Button
                       type="button"
@@ -291,7 +291,7 @@ export function ProductTypesAdminModal({
                       className="h-8 w-8"
                       disabled={index === 0}
                       onClick={() => moveStage(index, index - 1)}
-                      aria-label={`Subir la etapa ${index + 1}`}
+                      aria-label={`Subir el ítem ${index + 1}`}
                     >
                       <ArrowUp className="h-4 w-4" />
                     </Button>
@@ -302,7 +302,7 @@ export function ProductTypesAdminModal({
                       className="h-8 w-8"
                       disabled={index === formState.stageTemplates.length - 1}
                       onClick={() => moveStage(index, index + 1)}
-                      aria-label={`Bajar la etapa ${index + 1}`}
+                      aria-label={`Bajar el ítem ${index + 1}`}
                     >
                       <ArrowDown className="h-4 w-4" />
                     </Button>
@@ -312,7 +312,7 @@ export function ProductTypesAdminModal({
                       size="icon"
                       className="h-8 w-8"
                       onClick={() => removeStage(index)}
-                      aria-label={`Eliminar la etapa ${index + 1}`}
+                      aria-label={`Eliminar el ítem ${index + 1}`}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -325,7 +325,7 @@ export function ProductTypesAdminModal({
                   onClick={addStage}
                 >
                   <PlusCircle className="mr-2 h-4 w-4" />
-                  Añadir etapa
+                  Añadir ítem
                 </Button>
               </div>
 
@@ -392,7 +392,7 @@ export function ProductTypesAdminModal({
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      {type.stageTemplates.length} etapas ·{' '}
+                      {type.stageTemplates.length} ítems del checklist ·{' '}
                       {type.urlFields.length} campos de URL
                     </p>
                   </div>
@@ -459,8 +459,8 @@ export function ProductTypesAdminModal({
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar el tipo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se eliminará &quot;{typeToDelete?.name}&quot; y su plantilla de
-              etapas. Los productos que lo usaban quedan sin tipo (su checklist
+              Se eliminará &quot;{typeToDelete?.name}&quot; y su plantilla del
+              checklist. Los productos que lo usaban quedan sin tipo (su checklist
               no se toca).
             </AlertDialogDescription>
           </AlertDialogHeader>

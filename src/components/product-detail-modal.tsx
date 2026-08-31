@@ -386,7 +386,7 @@ function ProductMilestonesList({ milestones }: { milestones: Product['milestones
   return (
     <>
       <motion.div variants={itemVariants}>
-        <InfoSection title="Hitos Clave">
+        <InfoSection title="Etapas">
           <div className="space-y-4">
             {milestones.map((milestone) => {
               const statusInfo = getMilestoneStatusInfo(milestone.status)
@@ -546,12 +546,12 @@ export function ProductDetailModal({
             </motion.div>
 
             <motion.div variants={itemVariants}>
-              <InfoSection title="Etapas">
+              <InfoSection title="Checklist">
                 {product.stages && product.stages.length > 0 ? (
                   <ProductStagesChecklist product={product} />
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Este producto no tiene checklist de etapas.
+                    Este producto no tiene checklist.
                   </p>
                 )}
                 {/* Fase 3: pedido formal de pase a PROD (mail al grupo de IT). */}
@@ -646,7 +646,7 @@ export function ProductDetailModal({
             <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
             <AlertDialogDescription>
               Esta acción no se puede deshacer. Se eliminará permanentemente el
-              producto &quot;{product.name}&quot; y todos sus hitos asociados.
+              producto &quot;{product.name}&quot; y todas sus etapas asociadas.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -29,7 +29,7 @@ export enum MilestoneStatus {
 export const MilestoneSchema = z
   .object({
     id: z.string().optional(),
-    name: z.string().min(1, 'El nombre del hito es requerido.'),
+    name: z.string().min(1, 'El nombre de la etapa es requerida.'),
     startDate: z.date({ required_error: 'La fecha de inicio es requerida.' }),
     endDate: z.date({
       required_error: 'La fecha de finalización es requerida.',
@@ -55,7 +55,7 @@ export const ProductStageSchema = z.object({
   id: z.string().optional(),
   name: z
     .string()
-    .min(1, 'El nombre de la etapa es requerido.')
+    .min(1, 'El nombre del ítem es requerido.')
     .transform((val) => val.trim()),
   sortOrder: z.number().int('El orden debe ser un número entero.').min(0),
   completed: z.boolean().default(false),
@@ -70,7 +70,7 @@ export const StageTemplateSchema = z.object({
   id: z.string().optional(),
   name: z
     .string()
-    .min(1, 'El nombre de la etapa es requerido.')
+    .min(1, 'El nombre del ítem es requerido.')
     .transform((val) => val.trim()),
   sortOrder: z.number().int('El orden debe ser un número entero.').min(0),
 })

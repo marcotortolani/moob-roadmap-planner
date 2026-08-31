@@ -117,7 +117,7 @@ export function PrintCalendarClient() {
                   <dd>{config.holidays ? 'Incluidos' : 'Excluidos'}</dd>
                 </div>
                 <div>
-                  <dt>Hitos</dt>
+                  <dt>Etapas</dt>
                   <dd>{config.milestones ? 'Incluidos' : 'Excluidos'}</dd>
                 </div>
                 <div>

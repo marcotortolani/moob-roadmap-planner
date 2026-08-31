@@ -44,7 +44,7 @@ interface CalendarDayCellProps {
   currentMonth: Date
   dayHolidays: Holiday[]
   productEvents: Product[]
-  getMilestoneForDay: (day: Date, productId: string) => Milestone | undefined
+  getMilestonesForDay: (day: Date, productId: string) => Milestone[]
   onSelectProduct: (product: Product) => void
   getProductCardType: (product: Product, day: Date) => DragCardType
   businessDayMap: Map<string, boolean>
@@ -59,7 +59,7 @@ export const CalendarDayCell = memo(function CalendarDayCell({
   currentMonth,
   dayHolidays,
   productEvents,
-  getMilestoneForDay,
+  getMilestonesForDay,
   onSelectProduct,
   getProductCardType,
   businessDayMap,
@@ -117,7 +117,7 @@ export const CalendarDayCell = memo(function CalendarDayCell({
       <div className="mt-1 flex-1 overflow-y-auto space-y-1 pb-2 pr-2">
         {productEvents.map((productEvent) => {
           const cardType = getProductCardType(productEvent, day)
-          const milestoneEvent = getMilestoneForDay(day, productEvent.id)
+          const milestoneEvents = getMilestonesForDay(day, productEvent.id)
           const isDraggable =
             canEditProducts &&
             productEvent.status !== 'LIVE' &&
@@ -143,7 +143,7 @@ export const CalendarDayCell = memo(function CalendarDayCell({
               day={day}
               cardType={cardType}
               isDraggable={isDraggable}
-              milestoneEvent={milestoneEvent}
+              milestoneEvents={milestoneEvents}
               onSelectProduct={onSelectProduct}
               isBeingDragged={isBeingDragged}
               isPreview={isPreview && !isBeingDragged}

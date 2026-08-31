@@ -109,13 +109,13 @@ export const StageCompletedEmail: React.FC<StageCompletedEmailProps> = ({
   pendingStages,
 }) => (
   <EmailLayout
-    preview={`${product.name}: se completó la etapa "${stageName}"`}
-    heading="✅ Etapa completada"
+    preview={`${product.name}: se completó el ítem "${stageName}"`}
+    heading="✅ Ítem del checklist completado"
   >
     <Text style={text}>Hola {recipientName},</Text>
 
     <Text style={text}>
-      Se completó la etapa <strong>{stageName}</strong> del producto{' '}
+      Se completó el ítem <strong>{stageName}</strong> del checklist del producto{' '}
       <strong>{product.name}</strong>
       {completedByName ? (
         <>
@@ -131,8 +131,8 @@ export const StageCompletedEmail: React.FC<StageCompletedEmailProps> = ({
 
     <Text style={detailsTitle}>
       {pendingStages.length === 0
-        ? 'No quedan etapas pendientes.'
-        : `Etapas pendientes (${pendingStages.length})`}
+        ? 'No quedan ítems pendientes.'
+        : `Ítems pendientes (${pendingStages.length})`}
     </Text>
     {pendingStages.length > 0 && (
       <ul style={list}>
@@ -166,12 +166,12 @@ export const AllStagesCompletedEmail: React.FC<
     <Text style={text}>Hola {recipientName},</Text>
 
     <Text style={text}>
-      El producto <strong>{product.name}</strong> completó las {totalStages}{' '}
-      etapas de su checklist
+      El producto <strong>{product.name}</strong> completó los {totalStages}{' '}
+      ítems de su checklist
       {completedByName ? (
         <>
           {' '}
-          (última etapa marcada por <strong>{completedByName}</strong>)
+          (último ítem marcado por <strong>{completedByName}</strong>)
         </>
       ) : null}
       . Ya está listo para pasar a producción.

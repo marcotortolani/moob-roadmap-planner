@@ -95,7 +95,7 @@ export function MailGroupsAdminModal({
           <DialogTitle>Grupos de mailing</DialogTitle>
           <DialogDescription>
             Quién recibe qué aviso. Los mails salen automáticamente al completar
-            etapas y a pedido para el pase a producción.
+            checklist y a pedido para el pase a producción.
           </DialogDescription>
         </DialogHeader>
 

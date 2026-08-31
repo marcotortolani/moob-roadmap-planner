@@ -35,7 +35,7 @@ export function ProductMilestonesSection({
 }: ProductMilestonesSectionProps) {
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-medium">Hitos del Proyecto</h3>
+      <h3 className="text-lg font-medium">Etapas del Proyecto</h3>
       {milestoneFields.map((item, index) => (
         <div
           key={item.id}
@@ -47,11 +47,11 @@ export function ProductMilestonesSection({
               name={`milestones.${index}.name`}
               render={({ field }) => (
                 <FormItem className="sm:col-span-2 md:col-span-1">
-                  <FormLabel>Nombre del Hito</FormLabel>
+                  <FormLabel>Nombre de la Etapa</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
-                      aria-label={`Nombre del hito ${index + 1}`}
+                      aria-label={`Nombre de la etapa ${index + 1}`}
                     />
                   </FormControl>
                   <FormMessage />
@@ -63,11 +63,11 @@ export function ProductMilestonesSection({
               name={`milestones.${index}.startDate`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Inicio Hito</FormLabel>
+                  <FormLabel>Inicio Etapa</FormLabel>
                   <DatePicker
                     value={field.value}
                     onChange={field.onChange}
-                    aria-label={`Fecha de inicio del hito ${index + 1}`}
+                    aria-label={`Fecha de inicio de la etapa ${index + 1}`}
                   />
                   <FormMessage />
                 </FormItem>
@@ -78,11 +78,11 @@ export function ProductMilestonesSection({
               name={`milestones.${index}.endDate`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Fin Hito</FormLabel>
+                  <FormLabel>Fin Etapa</FormLabel>
                   <DatePicker
                     value={field.value}
                     onChange={field.onChange}
-                    aria-label={`Fecha de fin del hito ${index + 1}`}
+                    aria-label={`Fecha de fin de la etapa ${index + 1}`}
                   />
                   <FormMessage />
                 </FormItem>
@@ -93,13 +93,13 @@ export function ProductMilestonesSection({
               name={`milestones.${index}.status`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Estado Hito</FormLabel>
+                  <FormLabel>Estado Etapa</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     value={field.value}
                   >
                     <FormControl>
-                      <SelectTrigger aria-label={`Estado del hito ${index + 1}`}>
+                      <SelectTrigger aria-label={`Estado de la etapa ${index + 1}`}>
                         <SelectValue placeholder="Estado" />
                       </SelectTrigger>
                     </FormControl>
@@ -121,7 +121,7 @@ export function ProductMilestonesSection({
             variant="ghost"
             size="icon"
             onClick={() => onRemoveMilestone(index)}
-            aria-label={`Eliminar hito ${index + 1}`}
+            aria-label={`Eliminar etapa ${index + 1}`}
           >
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
@@ -134,7 +134,7 @@ export function ProductMilestonesSection({
         onClick={onAppendMilestone}
       >
         <PlusCircle className="mr-2 h-4 w-4" />
-        Añadir Hito
+        Añadir Etapa
       </Button>
     </div>
   )

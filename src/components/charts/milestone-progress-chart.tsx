@@ -110,11 +110,11 @@ export function MilestoneProgressChart({ products }: MilestoneProgressChartProps
     return (
       <Card className="">
         <CardHeader className="">
-          <CardTitle className="font-bold uppercase">Progreso de Hitos por Trimestre</CardTitle>
+          <CardTitle className="font-bold uppercase">Progreso de Etapas por Trimestre</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground text-center py-8">
-            No hay hitos para mostrar
+            No hay etapas para mostrar
           </p>
         </CardContent>
       </Card>
@@ -124,7 +124,7 @@ export function MilestoneProgressChart({ products }: MilestoneProgressChartProps
   return (
     <Card className="">
       <CardHeader className="">
-        <CardTitle className="font-bold uppercase">Progreso de Hitos por Trimestre</CardTitle>
+        <CardTitle className="font-bold uppercase">Progreso de Etapas por Trimestre</CardTitle>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="h-[300px] w-full">

@@ -461,7 +461,7 @@ export default function ProductForm({ product }: { product?: Product }) {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Reemplazar el checklist?</AlertDialogTitle>
             <AlertDialogDescription>
-              Ya editaste las etapas de este producto. Podés reemplazarlas por
+              Ya editaste el checklist de este producto. Podés reemplazarlo por
               la plantilla del nuevo tipo o cambiar el tipo conservando el
               checklist actual.
             </AlertDialogDescription>

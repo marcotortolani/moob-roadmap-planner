@@ -303,7 +303,7 @@ export function CalendarExportModal({
 
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="export-milestones" className="font-normal">
-                Incluir hitos (milestones)
+                Incluir etapas (milestones)
               </Label>
               <Switch
                 id="export-milestones"
