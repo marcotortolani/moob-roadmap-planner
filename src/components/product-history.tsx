@@ -68,7 +68,9 @@ function formatValue(fieldName: string, value: string | null): string {
   // If it's a date field
   if (fieldName.includes('date')) {
     try {
-      return format(new Date(value), "d 'de' MMMM, yyyy", { locale: es })
+      // parseISO (no new Date): para valores date-only 'yyyy-MM-dd', new Date los
+      // parsea como UTC y corre el día en husos negativos; parseISO los toma local.
+      return format(parseISO(value), "d 'de' MMMM, yyyy", { locale: es })
     } catch {
       return value
     }

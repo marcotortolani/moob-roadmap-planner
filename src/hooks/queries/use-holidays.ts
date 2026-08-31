@@ -26,11 +26,14 @@ async function fetchHolidays(year?: number): Promise<Holiday[]> {
     .select('*')
     .order('date', { ascending: true })
 
-  // Filter by year if provided
+  // Filter by year if provided.
+  // Se filtra por strings date-only (la columna `date` guarda 'yyyy-MM-dd'). Antes
+  // usaba `new Date(year,...).toISOString()`, que traduce los límites al huso del
+  // USUARIO: en América (UTC-) el 1/01 se traducía a `YYYY-01-01T0N:00:00Z` y el
+  // feriado del 1/01 (guardado 00:00) quedaba EXCLUIDO. Con strings date-only el
+  // rango es correcto en cualquier zona.
   if (year) {
-    const startOfYear = new Date(year, 0, 1).toISOString()
-    const endOfYear = new Date(year, 11, 31, 23, 59, 59).toISOString()
-    query = query.gte('date', startOfYear).lte('date', endOfYear)
+    query = query.gte('date', `${year}-01-01`).lte('date', `${year}-12-31`)
   }
 
   const { data, error } = await query

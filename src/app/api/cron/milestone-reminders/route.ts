@@ -121,21 +121,17 @@ export async function GET(request: NextRequest) {
     const target = getNextBusinessDay(today, holidays)
     const targetKey = format(target, 'yyyy-MM-dd')
 
-    const dayStart = new Date(target)
-    dayStart.setHours(0, 0, 0, 0)
-    const dayEnd = new Date(target)
-    dayEnd.setHours(23, 59, 59, 999)
-
-    // 3. Etapas que arrancan el día objetivo.
+    // 3. Etapas que arrancan el día objetivo. Se filtra por date-only (las fechas
+    // de etapa se guardan como 'yyyy-MM-dd'), sin toISOString(): así el rango no
+    // depende del huso del runtime y no puede excluir la etapa por el offset.
     const { data: milestonesData } = await admin
       .from('milestones')
       .select('id, name, start_date, responsible_id, responsible_name, product_id')
-      .gte('start_date', dayStart.toISOString())
-      .lte('start_date', dayEnd.toISOString())
+      .gte('start_date', targetKey)
+      .lte('start_date', `${targetKey}T23:59:59.999`)
 
     const milestones: MilestoneRow[] = (milestonesData ?? []).filter(
-      (m: MilestoneRow) =>
-        format(new Date(m.start_date), 'yyyy-MM-dd') === targetKey,
+      (m: MilestoneRow) => m.start_date.slice(0, 10) === targetKey,
     )
 
     if (milestones.length === 0) {
