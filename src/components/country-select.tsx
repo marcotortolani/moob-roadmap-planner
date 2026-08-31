@@ -104,6 +104,25 @@ export function CountrySelect({ value, onChange }: { value: string, onChange: (v
           </div>
 
           <div className="max-h-[300px] overflow-y-auto p-1">
+            {/* Opción para dejar el país sin especificar (país es opcional). */}
+            {!searchValue && (
+              <button
+                type="button"
+                onClick={() => handleSelect("")}
+                className={cn(
+                  "relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-2 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground",
+                  value === "" && "bg-accent"
+                )}
+              >
+                <Check
+                  className={cn(
+                    "mr-2 h-4 w-4",
+                    value === "" ? "opacity-100" : "opacity-0"
+                  )}
+                />
+                <span className="text-muted-foreground">Sin especificar</span>
+              </button>
+            )}
             {filteredCountries.length === 0 ? (
               <div className="py-6 text-center text-sm text-muted-foreground">
                 No se encontró el país.

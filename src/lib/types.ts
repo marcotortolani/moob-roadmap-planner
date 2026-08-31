@@ -100,16 +100,34 @@ export const ProductSchema = z
       .string()
       .min(1, 'El nombre del producto es requerido.')
       .transform((val) => val.trim()),
+    // Operador, país e idioma son OPCIONALES (útil para productos genéricos).
+    // Las columnas en la DB son NOT NULL text: el guardado normaliza a '' cuando
+    // vienen vacías (ver use-products.ts).
     operator: z
       .string()
-      .min(1, 'El operador es requerido.')
-      .transform((val) => val.trim()),
-    country: z.enum(countryCodes, {
-      errorMap: () => ({ message: 'País inválido.' }),
-    }),
-    language: z.enum(languageCodes, {
-      errorMap: () => ({ message: 'Idioma inválido.' }),
-    }),
+      .trim()
+      .optional()
+      .transform((val) => val ?? ''),
+    country: z
+      .enum(countryCodes, {
+        errorMap: () => ({ message: 'País inválido.' }),
+      })
+      .or(z.literal(''))
+      .optional()
+      .transform((val) => val ?? ''),
+    language: z
+      .enum(languageCodes, {
+        errorMap: () => ({ message: 'Idioma inválido.' }),
+      })
+      .or(z.literal(''))
+      .optional()
+      .transform((val) => val ?? ''),
+    // Cliente: texto libre opcional, disponible para todos los productos.
+    client: z
+      .string()
+      .trim()
+      .optional()
+      .transform((val) => val ?? ''),
     startDate: z.date({ required_error: 'La fecha de inicio es requerida.' }),
     endDate: z.date({
       required_error: 'La fecha de finalización es requerida.',
@@ -189,6 +207,7 @@ export type Product = {
   operator: string
   country: string
   language: string
+  client: string | null
   startDate: Date
   endDate: Date
   productiveUrl: string | null

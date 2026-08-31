@@ -9,6 +9,7 @@ import {
   Trash2,
   Edit,
   Check,
+  Building2,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -311,6 +312,7 @@ export const ProductCard = memo(function ProductCard({
             <CardContent className="grid gap-4 flex-1 pt-2">
               <div className="grid grid-cols-2 gap-x-4 gap-y-2">
                 <InfoLine icon={MapPin} text={product.operator} />
+                <InfoLine icon={Building2} text={product.client} />
                 <InfoLine
                   icon={MapPin}
                   text={country?.name}

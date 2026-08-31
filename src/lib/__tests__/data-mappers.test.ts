@@ -34,6 +34,7 @@ const dbProduct: DbProduct = {
   operator: 'Movistar',
   country: 'ES',
   language: 'es-ES',
+  client: null,
   status: 'PLANNED',
   start_date: '2026-01-01T00:00:00.000Z',
   end_date: '2026-12-31T00:00:00.000Z',

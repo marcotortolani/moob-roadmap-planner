@@ -52,8 +52,12 @@ export function useProductFiltering() {
       const productTypes = new Map<string, string>()
 
       products.forEach((p) => {
-        operators.add(p.operator.trim())
-        countries.add(p.country.trim())
+        // operator/country pueden venir vacíos (son opcionales): no los
+        // listamos como opciones de filtro.
+        const op = p.operator?.trim()
+        if (op) operators.add(op)
+        const co = p.country?.trim()
+        if (co) countries.add(co)
         if (p.productTypeId) {
           productTypes.set(
             p.productTypeId,

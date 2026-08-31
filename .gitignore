@@ -47,3 +47,5 @@ firestore-debug.log
 # documentation
 /docs
 docs/
+# Supabase CLI temp/link artifacts
+supabase/.temp/

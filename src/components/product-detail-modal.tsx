@@ -50,6 +50,7 @@ import {
   Layers,
   FilePlus,
   Trash2,
+  Building2,
 } from 'lucide-react'
 import { Button } from './ui/button'
 import { useToast } from '@/hooks/use-toast'
@@ -497,6 +498,11 @@ export function ProductDetailModal({
                       icon={Smartphone}
                       label="Operador"
                       value={product.operator}
+                    />
+                    <InfoItem
+                      icon={Building2}
+                      label="Cliente"
+                      value={product.client}
                     />
                     <InfoItem
                       icon={Globe}

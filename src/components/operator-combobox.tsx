@@ -150,6 +150,18 @@ export function OperatorCombobox({ value, onChange }: OperatorComboboxProps) {
               </div>
             ) : (
               <>
+                {/* Opción para dejar el operador sin especificar (es opcional). */}
+                {!searchValue && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelect('')}
+                    className="flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-accent transition-colors border-b-2 border-black"
+                  >
+                    <span className="text-muted-foreground">Sin especificar</span>
+                    {value === '' && <Check className="h-4 w-4" />}
+                  </button>
+                )}
+
                 {/* Create new option */}
                 {showCreateOption && (
                   <button

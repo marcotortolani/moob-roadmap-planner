@@ -6,6 +6,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import { CountrySelect } from '@/components/country-select'
 import { LanguageSelect } from '@/components/language-select'
 import { OperatorCombobox } from '@/components/operator-combobox'
@@ -42,11 +43,9 @@ export function ProductBasicInfo({ control }: ProductBasicInfoProps) {
           name="operator"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>
-                Operador <span className="text-destructive">*</span>
-              </FormLabel>
+              <FormLabel>Operador</FormLabel>
               <OperatorCombobox
-                value={field.value}
+                value={field.value ?? ''}
                 onChange={field.onChange}
               />
               <FormMessage />
@@ -55,35 +54,53 @@ export function ProductBasicInfo({ control }: ProductBasicInfoProps) {
         />
         <FormField
           control={control}
+          name="client"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Cliente</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="Nombre del cliente (opcional)"
+                  {...field}
+                  value={field.value ?? ''}
+                  aria-label="Cliente del producto"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FormField
+          control={control}
           name="country"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>
-                País <span className="text-destructive">*</span>
-              </FormLabel>
+              <FormLabel>País</FormLabel>
               <CountrySelect
-                value={field.value}
+                value={field.value ?? ''}
                 onChange={field.onChange}
-                aria-required="true"
+              />
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="language"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Idioma</FormLabel>
+              <LanguageSelect
+                value={field.value ?? ''}
+                onChange={field.onChange}
               />
               <FormMessage />
             </FormItem>
           )}
         />
       </div>
-      <FormField
-        control={control}
-        name="language"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              Idioma <span className="text-destructive">*</span>
-            </FormLabel>
-            <LanguageSelect value={field.value} onChange={field.onChange} />
-            <FormMessage />
-          </FormItem>
-        )}
-      />
     </div>
   )
 }

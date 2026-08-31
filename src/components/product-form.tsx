@@ -95,6 +95,7 @@ export default function ProductForm({ product }: { product?: Product }) {
       operator: product?.operator || '',
       country: product?.country || '',
       language: product?.language || '',
+      client: product?.client || '',
       startDate: product?.startDate ? new Date(product.startDate) : undefined,
       endDate: product?.endDate ? new Date(product.endDate) : undefined,
       // Use nullish coalescing for URLs to handle null properly

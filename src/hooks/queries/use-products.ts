@@ -119,6 +119,7 @@ async function fetchProducts(filters?: ProductFilters): Promise<Product[]> {
       operator,
       country,
       language,
+      client,
       status,
       start_date,
       end_date,
@@ -293,9 +294,12 @@ async function createProduct(product: CreateProductInput): Promise<Product> {
     .insert({
       id: newId,
       name: product.name,
-      operator: product.operator,
-      country: product.country,
-      language: product.language,
+      // operator/country/language: columnas NOT NULL text → '' cuando vienen vacías.
+      operator: product.operator ?? '',
+      country: product.country ?? '',
+      language: product.language ?? '',
+      // client: columna nullable → '' o undefined se normaliza a null.
+      client: product.client || null,
       start_date: product.startDate.toISOString(),
       end_date: product.endDate.toISOString(),
       // Normalize URL fields: empty strings → null
@@ -430,9 +434,12 @@ async function updateProduct({ id, ...updates }: UpdateProductInput): Promise<Pr
   const updateData: Record<string, unknown> = {}
 
   if (updates.name !== undefined) updateData.name = updates.name
-  if (updates.operator !== undefined) updateData.operator = updates.operator
-  if (updates.country !== undefined) updateData.country = updates.country
-  if (updates.language !== undefined) updateData.language = updates.language
+  // operator/country/language: columnas NOT NULL text → '' cuando vienen vacías.
+  if (updates.operator !== undefined) updateData.operator = updates.operator ?? ''
+  if (updates.country !== undefined) updateData.country = updates.country ?? ''
+  if (updates.language !== undefined) updateData.language = updates.language ?? ''
+  // client: columna nullable → '' o undefined se normaliza a null.
+  if (updates.client !== undefined) updateData.client = updates.client || null
   if (updates.startDate !== undefined) updateData.start_date = updates.startDate.toISOString()
   if (updates.endDate !== undefined) updateData.end_date = updates.endDate.toISOString()
   // Normalize URL fields: empty strings → null

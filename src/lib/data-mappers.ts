@@ -74,6 +74,7 @@ export interface DbProduct {
   operator: string
   country: string
   language: string
+  client: string | null
   status: string
   start_date: string
   end_date: string
@@ -185,6 +186,7 @@ export function mapDbProduct(product: DbProduct): Product {
     operator: product.operator,
     country: product.country,
     language: product.language,
+    client: product.client ?? null,
     status: product.status as Product['status'],
     startDate: startOfDay(parseISO(product.start_date)),
     endDate: startOfDay(parseISO(product.end_date)),

@@ -90,9 +90,29 @@ describe('ProductSchema', () => {
     expect(result.success).toBe(false)
   })
 
-  it('fails when operator is empty', () => {
+  it('acepta operador vacío (es opcional)', () => {
     const result = ProductSchema.safeParse({ ...validProduct, operator: '' })
-    expect(result.success).toBe(false)
+    expect(result.success).toBe(true)
+  })
+
+  it('acepta país e idioma vacíos (son opcionales)', () => {
+    const result = ProductSchema.safeParse({
+      ...validProduct,
+      country: '',
+      language: '',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('acepta un cliente de texto libre', () => {
+    const result = ProductSchema.safeParse({
+      ...validProduct,
+      client: 'Cliente Genérico',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.client).toBe('Cliente Genérico')
+    }
   })
 
   it('fails with invalid country code', () => {
