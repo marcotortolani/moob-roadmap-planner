@@ -62,7 +62,10 @@ async function replaceProductChildren(
   // NULL (no undefined) le indica a la RPC "no tocar ese conjunto de hijos".
   // Cast: los tipos generados de Supabase aún no incluyen esta función RPC;
   // se tipa la llamada localmente para no depender de regenerar database.types.
-  const rpc = supabase.rpc as unknown as (
+  // .bind(supabase) es CRÍTICO: sin él, `const rpc = supabase.rpc` desprende el
+  // método del cliente y al invocarlo `this` es undefined → supabase-js hace
+  // `this.rest.rpc(...)` y tira "Cannot read properties of undefined (reading 'rest')".
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
     fn: string,
     args: Record<string, unknown>,
   ) => Promise<{ error: { message: string } | null }>
