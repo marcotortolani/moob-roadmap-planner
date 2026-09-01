@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [1.6.0] - 2026-09-01
+
+### Added
+
+- **Cambio de estado de etapa en línea (detalle del producto)** — El badge de estado de cada etapa en "Etapas" ahora es un select desplegable: se puede cambiar Programado/En Proceso/Completado con un clic, sin entrar a "Editar". Usa el mismo código de color que el estado del producto (gris/rojo/verde). Requiere permiso de edición de productos; el resto de los roles sigue viendo el badge de solo lectura.
+
+---
+
 ## [1.5.3] - 2026-08-31
 
 ### Fixed

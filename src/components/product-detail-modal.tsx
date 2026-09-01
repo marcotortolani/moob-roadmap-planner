@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Product, User, Status } from '@/lib/types'
+import { Product, User, Status, MilestoneStatus } from '@/lib/types'
 import { STATUS_OPTIONS, MILESTONE_STATUS_OPTIONS } from '@/lib/constants'
 import { COUNTRIES } from '@/lib/countries'
 import { getLanguageName } from '@/lib/languages'
@@ -284,6 +284,13 @@ const STATUS_BG_COLORS: Record<string, string> = {
   LIVE: '#2EBD59',
 }
 
+// Mismo código de color que STATUS_BG_COLORS, reutilizado para el estado de etapas.
+const MILESTONE_STATUS_BG_COLORS: Record<string, string> = {
+  PENDING: '#6B7280',
+  IN_PROGRESS: '#FF2E63',
+  COMPLETED: '#2EBD59',
+}
+
 function ProductDetailHeader({
   product,
   onDeleteClick,
@@ -381,8 +388,17 @@ function ProductDetailHeader({
 
 // ─── ProductMilestonesList ────────────────────────────────────────────────────
 
-function ProductMilestonesList({ milestones }: { milestones: Product['milestones'] }) {
+function ProductMilestonesList({
+  milestones,
+  onMilestoneStatusChange,
+  updatePending,
+}: {
+  milestones: Product['milestones']
+  onMilestoneStatusChange: (milestoneId: string, status: MilestoneStatus) => void
+  updatePending: boolean
+}) {
   const { data: users = [] } = useAppUsers()
+  const { canEditProducts } = usePermissionChecks()
 
   if (!milestones || milestones.length === 0) return null
 
@@ -396,6 +412,7 @@ function ProductMilestonesList({ milestones }: { milestones: Product['milestones
           <div className="space-y-4">
             {milestones.map((milestone) => {
               const statusInfo = getMilestoneStatusInfo(milestone.status)
+              const bgColor = MILESTONE_STATUS_BG_COLORS[milestone.status] ?? '#6B7280'
               const responsible =
                 userName(milestone.responsibleId) || milestone.responsibleName
               return (
@@ -420,7 +437,36 @@ function ProductMilestonesList({ milestones }: { milestones: Product['milestones
                       </p>
                     )}
                   </div>
-                  <Badge variant="default">{statusInfo.label}</Badge>
+                  {canEditProducts && milestone.id ? (
+                    <Select
+                      value={milestone.status}
+                      onValueChange={(value) =>
+                        onMilestoneStatusChange(milestone.id as string, value as MilestoneStatus)
+                      }
+                      disabled={updatePending}
+                    >
+                      <SelectTrigger
+                        className="w-auto h-auto text-xs border-2 border-black px-2.5 py-0.5 font-bold uppercase"
+                        style={{ borderRadius: '4px', backgroundColor: bgColor, color: 'white' }}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MILESTONE_STATUS_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value} className="text-black">
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Badge
+                      className="text-white"
+                      style={{ backgroundColor: bgColor }}
+                    >
+                      {statusInfo.label}
+                    </Badge>
+                  )}
                 </div>
               )
             })}
@@ -471,6 +517,28 @@ export function ProductDetailModal({
       toast({
         title: 'Estado actualizado',
         description: `El estado del producto ha sido cambiado a ${STATUS_OPTIONS.find((s) => s.value === newStatus)?.label}`,
+      })
+    } catch {
+      // Error is already handled by the mutation's onError (shows a toast)
+    }
+  }
+
+  const handleMilestoneStatusChange = async (
+    milestoneId: string,
+    newStatus: MilestoneStatus,
+  ) => {
+    try {
+      await updateProductMutation.mutateAsync({
+        ...product,
+        milestones: product.milestones.map((milestone) =>
+          milestone.id === milestoneId
+            ? { ...milestone, status: newStatus }
+            : milestone,
+        ),
+      })
+      toast({
+        title: 'Etapa actualizada',
+        description: `El estado de la etapa ha sido cambiado a ${MILESTONE_STATUS_OPTIONS.find((s) => s.value === newStatus)?.label}`,
       })
     } catch {
       // Error is already handled by the mutation's onError (shows a toast)
@@ -578,7 +646,11 @@ export function ProductDetailModal({
               <Separator className="bg-black" style={{ height: '2px' }} />
             </motion.div>
 
-            <ProductMilestonesList milestones={product.milestones} />
+            <ProductMilestonesList
+              milestones={product.milestones}
+              onMilestoneStatusChange={handleMilestoneStatusChange}
+              updatePending={updateProductMutation.isPending}
+            />
 
             <motion.div variants={itemVariants}>
               <InfoSection title="URLs">
