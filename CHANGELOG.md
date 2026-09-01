@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [1.6.1] - 2026-09-01
+
+### Fixed
+
+- **Vista Calendario: fila fantasma al inicio de meses que arrancan sábado o domingo** — Cuando el 1° del mes cae sábado o domingo (p. ej. noviembre 2026, que empieza domingo), la semana de relleno que arma la grilla (lunes a viernes previos) quedaba 100% compuesta por días del mes anterior; como el fin de semana no se muestra, se veía una fila entera sin ningún día del mes actual. `getMonthGridDays` (`src/lib/calendar-layout.ts`) ahora detecta ese caso y arranca directamente en el lunes siguiente. De paso, `product-calendar.tsx` dejó de duplicar el cálculo de días y pasó a usar esta función compartida (ya usada por `/print/calendar`), evitando que las dos vistas queden inconsistentes a futuro.
+
+---
+
 ## [1.6.0] - 2026-09-01
 
 ### Added

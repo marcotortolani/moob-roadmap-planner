@@ -8,10 +8,12 @@
  */
 
 import {
+  addWeeks,
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
   format,
+  getDay,
   isSameDay,
   isWithinInterval,
   startOfDay,
@@ -30,7 +32,17 @@ import type { DragCardType, Holiday, Milestone, Product } from './types'
 export function getMonthGridDays(month: Date): Date[] {
   const monthStart = startOfMonth(month)
   const monthEnd = endOfMonth(month)
-  const start = startOfWeek(monthStart, { locale: es, weekStartsOn: 1 })
+  const firstWeekStart = startOfWeek(monthStart, { locale: es, weekStartsOn: 1 })
+
+  // Si el mes arranca en sábado o domingo, la semana de relleno (su lunes a
+  // viernes) queda 100% en el mes anterior y, como el fin de semana no se
+  // muestra, se vería una fila entera sin ningún día del mes actual. En ese
+  // caso se arranca directamente en el lunes siguiente.
+  const startWeekday = getDay(monthStart)
+  const start =
+    startWeekday === 0 || startWeekday === 6
+      ? addWeeks(firstWeekStart, 1)
+      : firstWeekStart
   const end = endOfWeek(monthEnd, { locale: es, weekStartsOn: 1 })
   return eachDayOfInterval({ start, end })
 }

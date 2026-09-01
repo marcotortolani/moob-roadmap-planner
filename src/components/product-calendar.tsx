@@ -1,17 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect, useCallback } from 'react'
-import {
-  eachDayOfInterval,
-  endOfMonth,
-  startOfMonth,
-  format,
-  addMonths,
-  subMonths,
-  startOfWeek,
-  endOfWeek,
-} from 'date-fns'
-import { es } from 'date-fns/locale'
+import { addMonths, subMonths } from 'date-fns'
 import {
   DndContext,
   DragOverlay,
@@ -34,6 +24,7 @@ import {
   EMPTY_EXPORT_FILTERS,
   type CalendarExportFilters,
 } from '@/lib/calendar-export'
+import { getMonthGridDays } from '@/lib/calendar-layout'
 import { useCalendarDrag } from '@/hooks/use-calendar-drag'
 import { useHolidays } from '@/hooks/queries'
 import { useAuth } from '@/context/auth-context'
@@ -83,15 +74,11 @@ export function ProductCalendar({
     }),
   )
 
-  // Calculate days to display in calendar
-  const daysInMonth = useMemo(() => {
-    const monthStart = startOfMonth(currentMonth)
-    const monthEnd = endOfMonth(currentMonth)
-    const startDate = startOfWeek(monthStart, { locale: es, weekStartsOn: 1 })
-    const endDate = endOfWeek(monthEnd, { locale: es, weekStartsOn: 1 })
-
-    return eachDayOfInterval({ start: startDate, end: endDate })
-  }, [currentMonth])
+  // Calculate days to display in calendar (lógica compartida con /print/calendar)
+  const daysInMonth = useMemo(
+    () => getMonthGridDays(currentMonth),
+    [currentMonth],
+  )
 
   // Month navigation handlers
   const nextMonth = useCallback(
