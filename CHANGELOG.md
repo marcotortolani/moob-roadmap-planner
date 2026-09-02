@@ -6,6 +6,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.0.0/) y el p
 
 ---
 
+## [1.6.2] - 2026-09-02
+
+### Changed
+
+- **Proveedor de mailing: SendGrid → Resend** — SendGrid dejó de enviar mails ("Maximum credits exceeded") con la cuenta prácticamente sin uso en el mes. Se migró todo el envío (mailing por grupos/reglas, invitaciones, welcome, aviso de producto LIVE, recordatorios de etapa) a Resend, reutilizando la implementación que ya existía en `src/lib/resend/` de una migración anterior. Se eliminó la dependencia `@sendgrid/mail` y `src/lib/sendgrid/`. Requiere dominio propio verificado en Resend (se usó un subdominio, `roadmap-planner.tortolani.cc`, ya que el dominio de Vercel no permite verificar DNS para envío de mail).
+
+### Fixed
+
+- **Mail de "pedido de pase a producción" no incluía todas las URLs del producto** — Solo mandaba URL productiva, de contenido y de chatbot; faltaban la URL Demo Vercel y cualquier URL custom cargada en el producto (ej. repos, paneles). Ahora `ProductUrls` (`src/lib/mailing/templates.tsx`) itera las URLs custom del producto y suma la Demo Vercel.
+
+---
+
 ## [1.6.1] - 2026-09-01
 
 ### Fixed
