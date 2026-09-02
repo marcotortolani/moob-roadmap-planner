@@ -7,7 +7,7 @@
  * - http://localhost:9002/api/emails/preview?template=welcome
  * - http://localhost:9002/api/emails/preview?template=product-live
  *
- * Note: Uses SendGrid service (which renders React Email templates to HTML)
+ * Note: Uses Resend service (which renders React Email templates to HTML)
  */
 
 import { NextRequest, NextResponse } from 'next/server'

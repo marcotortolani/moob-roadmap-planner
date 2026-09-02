@@ -21,8 +21,10 @@ export interface EventEmailProduct {
   country: string
   language: string
   productiveUrl?: string | null
+  vercelDemoUrl?: string | null
   wpContentProdUrl?: string | null
   chatbotUrl?: string | null
+  customUrls?: Array<{ label: string; url: string }>
 }
 
 interface BaseProps {
@@ -61,9 +63,13 @@ function ProductDetails({ product }: { product: EventEmailProduct }) {
 function ProductUrls({ product }: { product: EventEmailProduct }) {
   const urls: Array<[string, string]> = []
   if (product.productiveUrl) urls.push(['URL productiva', product.productiveUrl])
+  if (product.vercelDemoUrl) urls.push(['URL Demo Vercel', product.vercelDemoUrl])
   if (product.wpContentProdUrl)
     urls.push(['URL de contenido', product.wpContentProdUrl])
   if (product.chatbotUrl) urls.push(['URL de chatbot', product.chatbotUrl])
+  for (const custom of product.customUrls ?? []) {
+    if (custom.url) urls.push([custom.label, custom.url])
+  }
 
   if (urls.length === 0) {
     return <Text style={mutedText}>Todavía no hay URLs cargadas.</Text>

@@ -1,7 +1,7 @@
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import type { ActionResult } from '@/lib/errors'
 import { success, failure, ValidationError } from '@/lib/errors'
-import { sendInvitationEmail } from '@/lib/sendgrid/service'
+import { sendInvitationEmail } from '@/lib/resend/service'
 import {
   generateInvitationToken,
   hashInvitationToken,
@@ -119,9 +119,9 @@ export async function sendInvitation(
     // ✅ OPTIMIZATION: inviterName is now passed as parameter (Sprint 2.1)
     // This eliminates the N+1 query that was fetching inviter name here
 
-    // Send invitation email via SendGrid
+    // Send invitation email via Resend
     // Using fire-and-forget pattern - email failure should not block invitation creation
-    console.log('📧 [sendInvitation] Sending email via SendGrid...')
+    console.log('📧 [sendInvitation] Sending email via Resend...')
     const emailResult = await sendInvitationEmail({
       email,
       role,

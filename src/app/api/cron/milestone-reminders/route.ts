@@ -27,7 +27,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { render } from '@react-email/render'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
-import { getSendGridClient } from '@/lib/sendgrid/client'
+import { getResendClient } from '@/lib/resend/client'
 import { getCountryName, getLanguageName } from '@/lib/format-helpers'
 import { getNextBusinessDay, isBusinessDay } from '@/lib/business-days'
 import type { Holiday } from '@/lib/types'
@@ -39,14 +39,8 @@ import {
 } from '@/lib/mailing'
 import { MilestoneReminderEmail } from '@/lib/mailing/templates'
 
-const FROM_EMAIL =
-  process.env.SENDGRID_FROM_EMAIL ||
-  process.env.RESEND_FROM_EMAIL ||
-  'noreply@example.com'
-const REPLY_TO =
-  process.env.SENDGRID_REPLY_TO ||
-  process.env.RESEND_REPLY_TO ||
-  'support@example.com'
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev'
+const REPLY_TO = process.env.RESEND_REPLY_TO || 'support@example.com'
 
 const EVENT = 'MILESTONE_REMINDER' as const
 
@@ -215,7 +209,7 @@ export async function GET(request: NextRequest) {
     const memberUsers = [...usersById.values()]
 
     // 7. Un mail por etapa. Cada etapa se procesa y loguea de forma aislada.
-    const sendgrid = getSendGridClient()
+    const resend = getResendClient()
     const startDateLabel = format(target, "d 'de' MMMM 'de' yyyy", { locale: es })
 
     let processed = 0
@@ -280,7 +274,7 @@ export async function GET(request: NextRequest) {
         let lastError: string | undefined
         for (let i = 0; i < recipients.length; i++) {
           const recipient = recipients[i]
-          if (i > 0) await delay(100)
+          if (i > 0) await delay(600)
           try {
             const html = await render(
               React.createElement(MilestoneReminderEmail, {
@@ -292,13 +286,14 @@ export async function GET(request: NextRequest) {
               }),
               { pretty: false },
             )
-            await sendgrid.send({
+            const { error: sendError } = await resend.emails.send({
               to: recipient.email,
               from: FROM_EMAIL,
               replyTo: REPLY_TO,
               subject,
               html,
             })
+            if (sendError) throw sendError
             sent++
           } catch (error) {
             lastError = extractError(error)
@@ -363,15 +358,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** Mensaje legible de un error de SendGrid (o de cualquier otro). */
+/** Mensaje legible de un error de Resend (o de cualquier otro). */
 function extractError(error: unknown): string {
-  const sendgridError = error as {
-    response?: { body?: { errors?: Array<{ message?: string }> } }
-    message?: string
-  }
-  return (
-    sendgridError?.response?.body?.errors?.[0]?.message ||
-    sendgridError?.message ||
-    'Error desconocido'
-  )
+  const resendError = error as { message?: string }
+  return resendError?.message || 'Error desconocido'
 }

@@ -1,18 +1,16 @@
 /**
- * Envío de los mails por evento vía SendGrid (Fase 3).
+ * Envío de los mails por evento vía Resend (Fase 3).
  *
- * Sigue el mismo patrón que `src/lib/sendgrid/service.tsx`: render del template
- * de React Email a HTML y envío secuencial con un delay corto entre mails para
- * no pegarle de golpe a la API.
+ * Render del template de React Email a HTML y envío secuencial con un delay
+ * corto entre mails para respetar el rate limit de la API.
  *
- * IMPORTANTE: el proveedor activo es **SendGrid** (`SENDGRID_API_KEY`,
- * `SENDGRID_FROM_EMAIL`, `SENDGRID_REPLY_TO`). `src/lib/resend/` quedó como
- * biblioteca de templates; de ahí se reutiliza solo `EmailLayout`.
+ * IMPORTANTE: el proveedor activo es **Resend** (`RESEND_API_KEY`,
+ * `RESEND_FROM_EMAIL`, `RESEND_REPLY_TO`).
  */
 
 import * as React from 'react'
 import { render } from '@react-email/render'
-import { getSendGridClient } from '../sendgrid/client'
+import { getResendClient } from '../resend/client'
 import type { MailRecipient, NotifiableEvent } from './types'
 import {
   AllStagesCompletedEmail,
@@ -21,14 +19,8 @@ import {
   type EventEmailProduct,
 } from './templates'
 
-const FROM_EMAIL =
-  process.env.SENDGRID_FROM_EMAIL ||
-  process.env.RESEND_FROM_EMAIL ||
-  'noreply@example.com'
-const REPLY_TO =
-  process.env.SENDGRID_REPLY_TO ||
-  process.env.RESEND_REPLY_TO ||
-  'support@example.com'
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev'
+const REPLY_TO = process.env.RESEND_REPLY_TO || 'support@example.com'
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -126,7 +118,7 @@ export async function sendEventEmail(
   }
 
   try {
-    const sendgrid = getSendGridClient()
+    const resend = getResendClient()
     const subject = buildSubject(
       params.event,
       params.product.name,
@@ -140,21 +132,23 @@ export async function sendEventEmail(
     for (let i = 0; i < params.recipients.length; i++) {
       const recipient = params.recipients[i]
 
-      // Delay corto entre envíos (SendGrid tolera 100 req/s; con esto sobra).
-      if (i > 0) await delay(100)
+      // Delay entre envíos: Resend limita a 2 req/s, con 600ms sobra margen.
+      if (i > 0) await delay(600)
 
       try {
         const html = await render(renderTemplate(params, recipient.name), {
           pretty: false,
         })
 
-        await sendgrid.send({
+        const { error } = await resend.emails.send({
           to: recipient.email,
           from: FROM_EMAIL,
           replyTo: REPLY_TO,
           subject,
           html,
         })
+
+        if (error) throw error
 
         sent++
       } catch (error: unknown) {
@@ -189,15 +183,8 @@ export async function sendEventEmail(
   }
 }
 
-/** Mensaje legible de un error de SendGrid (o de cualquier otro). */
+/** Mensaje legible de un error de Resend (o de cualquier otro). */
 function extractError(error: unknown): string {
-  const sendgridError = error as {
-    response?: { body?: { errors?: Array<{ message?: string }> } }
-    message?: string
-  }
-  return (
-    sendgridError?.response?.body?.errors?.[0]?.message ||
-    sendgridError?.message ||
-    'Error desconocido'
-  )
+  const resendError = error as { message?: string; name?: string }
+  return resendError?.message || 'Error desconocido'
 }

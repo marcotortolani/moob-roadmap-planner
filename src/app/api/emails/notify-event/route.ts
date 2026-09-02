@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
     const { data: product, error: productError } = await admin
       .from('products')
       .select(
-        'id, name, operator, country, language, product_type_id, productive_url, wp_content_prod_url, chatbot_url',
+        'id, name, operator, country, language, product_type_id, productive_url, vercel_demo_url, wp_content_prod_url, chatbot_url',
       )
       .eq('id', productId)
       .single()
@@ -117,6 +117,16 @@ export async function POST(request: NextRequest) {
         { status: 404 },
       )
     }
+
+    // 6b. URLs custom del producto (una x fila en custom_urls).
+    const { data: customUrlsData } = await admin
+      .from('custom_urls')
+      .select('label, url')
+      .eq('product_id', productId)
+    const customUrls = (customUrlsData ?? []) as Array<{
+      label: string
+      url: string
+    }>
 
     // 7. Checklist real del producto.
     const { data: stagesData } = await admin
@@ -250,8 +260,10 @@ export async function POST(request: NextRequest) {
         country: getCountryName(product.country),
         language: getLanguageName(product.language),
         productiveUrl: product.productive_url,
+        vercelDemoUrl: product.vercel_demo_url,
         wpContentProdUrl: product.wp_content_prod_url,
         chatbotUrl: product.chatbot_url,
+        customUrls,
       },
     })
 

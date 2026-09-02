@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
-import { sendInvitationEmail } from '@/lib/sendgrid/service'
+import { sendInvitationEmail } from '@/lib/resend/service'
 import { logAuditEvent, getIpAddress } from '@/lib/audit-logger'
 import { isSameOrigin, csrfRejected } from '@/lib/csrf'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'

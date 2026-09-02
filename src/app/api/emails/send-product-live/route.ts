@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { sendProductLiveEmail } from '@/lib/sendgrid/service'
+import { sendProductLiveEmail } from '@/lib/resend/service'
 import {
   createServerSupabaseClient,
   createAdminSupabaseClient,

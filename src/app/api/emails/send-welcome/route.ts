@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { sendWelcomeEmail } from '@/lib/sendgrid/service'
+import { sendWelcomeEmail } from '@/lib/resend/service'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 
