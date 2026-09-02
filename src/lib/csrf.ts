@@ -12,31 +12,54 @@
 import { NextRequest } from 'next/server'
 
 /**
- * Check whether the request's Origin or Referer header matches the app's
- * expected origin. Returns true if the request is safe to process.
+ * Orígenes permitidos: `NEXT_PUBLIC_APP_URL` (el canónico, usado para armar
+ * links en mails) más cualquier alias extra en `NEXT_PUBLIC_EXTRA_ORIGINS`
+ * (separados por coma) — p. ej. un dominio propio agregado en Vercel además
+ * del `.vercel.app` por defecto.
+ */
+function getAllowedOrigins(): string[] {
+  const urls = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    ...(process.env.NEXT_PUBLIC_EXTRA_ORIGINS?.split(',') ?? []),
+  ]
+
+  return urls
+    .map((u) => u?.trim())
+    .filter((u): u is string => !!u)
+    .map((u) => {
+      try {
+        return new URL(u).origin
+      } catch {
+        return null
+      }
+    })
+    .filter((o): o is string => !!o)
+}
+
+/**
+ * Check whether the request's Origin or Referer header matches one of the
+ * app's expected origins. Returns true if the request is safe to process.
  *
- * Skips the check when APP_URL is not configured (local dev without env).
+ * Skips the check when no origin is configured (local dev without env).
  */
 export function isSameOrigin(request: NextRequest): boolean {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL
-  if (!appUrl) {
+  const allowedOrigins = getAllowedOrigins()
+  if (allowedOrigins.length === 0) {
     // Can't validate without a known origin — allow in dev but warn
     console.warn('[CSRF] NEXT_PUBLIC_APP_URL is not set; skipping origin check')
     return true
   }
 
-  const expectedOrigin = new URL(appUrl).origin
-
   const origin = request.headers.get('origin')
   if (origin) {
-    return origin === expectedOrigin
+    return allowedOrigins.includes(origin)
   }
 
   // Some browsers omit Origin on same-origin navigations; fall back to Referer
   const referer = request.headers.get('referer')
   if (referer) {
     try {
-      return new URL(referer).origin === expectedOrigin
+      return allowedOrigins.includes(new URL(referer).origin)
     } catch {
       return false
     }
